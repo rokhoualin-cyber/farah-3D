@@ -75,7 +75,7 @@ jobs:
               1
           )
           marker = '<category android:name="android.intent.category.LAUNCHER" />'
-          tv = marker + '\\n                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />'
+          tv = marker + '\n                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />'
           if marker in s and 'LEANBACK_LAUNCHER' not in s:
               s = s.replace(marker, tv, 1)
           p.write_text(s)
