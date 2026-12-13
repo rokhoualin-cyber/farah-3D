@@ -577,14 +577,67 @@ async function startServer() {
 
       let vodItems: Array<Record<string, unknown>> = [];
       let seriesItems: Array<Record<string, unknown>> = [];
-      try {
-        [vodItems, seriesItems] = await Promise.all([
-          fetchPortalList('vod').catch(() => []),
-          fetchPortalList('series').catch(() => []),
-        ]);
-      } catch {
-        // Some Stalker portals expose live TV only; keep every catalog they do provide.
+      [vodItems, seriesItems] = await Promise.all([
+        fetchPortalList('vod').catch(() => []),
+        fetchPortalList('series').catch(() => []),
+      ]);
+
+      // Stalker series are returned as a list first; seasons and episode numbers
+      // are loaded with the series-specific movie_id request.
+      const enrichedSeries: Array<Record<string, unknown>> = [];
+      for (let offset = 0; offset < seriesItems.length; offset += 6) {
+        const batch = seriesItems.slice(offset, offset + 6);
+        const details = await Promise.all(batch.map(async (seriesItem) => {
+          const seriesId = String(seriesItem.id || seriesItem.series_id || '');
+          if (!seriesId) return { ...seriesItem, episodes: [] };
+          const episodes: Array<Record<string, unknown>> = [];
+          let loaded = 0;
+          for (let page = 1; page <= 1000; page++) {
+            try {
+              const detailUrl = endpoint + '?type=series&action=get_ordered_list&movie_id=' +
+                encodeURIComponent(seriesId) + '&p=' + page + '&JsHttpRequest=1-xml';
+              const detailRes = await fetch(detailUrl, { headers: portalHeaders, signal: AbortSignal.timeout(15000) });
+              if (!detailRes.ok) break;
+              const detailData = await readUpstreamJson(detailRes);
+              const payload = detailData?.js || {};
+              const seasons = Array.isArray(payload.data) ? payload.data : [];
+              if (!seasons.length) break;
+              for (let seasonIndex = 0; seasonIndex < seasons.length; seasonIndex++) {
+                const season = seasons[seasonIndex] || {};
+                const seasonName = String(season.name || '');
+                const seasonNumber = Number(season.season_number || season.season || seasonName.match(/\\d+/)?.[0] || seasonIndex + 1);
+                const seasonEpisodes = Array.isArray(season.series) ? season.series : [];
+                for (let episodeIndex = 0; episodeIndex < seasonEpisodes.length; episodeIndex++) {
+                  const episode = seasonEpisodes[episodeIndex];
+                  const episodeNumber = Number(typeof episode === 'object'
+                    ? (episode.episode_num || episode.number || episode.id || episodeIndex + 1)
+                    : episode) || episodeIndex + 1;
+                  const episodeName = typeof episode === 'object'
+                    ? String(episode.name || episode.title || 'Episode ' + episodeNumber)
+                    : 'Episode ' + episodeNumber;
+                  episodes.push({
+                    id: String(typeof episode === 'object' ? (episode.id || episode.video_id || episodeNumber) : episodeNumber),
+                    seasonNumber,
+                    episodeNumber,
+                    name: seasonName ? seasonName + ' — ' + episodeName : episodeName,
+                    cmd: String(season.cmd || '') + '||' + String(episodeNumber),
+                    description: season.description || seriesItem.description || '',
+                    screenshot_uri: season.screenshot_uri || seriesItem.screenshot_uri || '',
+                  });
+                  loaded++;
+                }
+              }
+              const total = Number(payload.total_items || 0);
+              if (!seasons.length || (total > 0 && loaded >= total)) break;
+            } catch {
+              break;
+            }
+          }
+          return { ...seriesItem, episodes };
+        }));
+        enrichedSeries.push(...details);
       }
+      seriesItems = enrichedSeries;
 
       if (!expCheck.valid) {
         res.status(403).json({
@@ -643,12 +696,16 @@ async function startServer() {
       const token = String(handshakeData?.js?.token || '');
       if (!token) throw new Error('STALKER_HANDSHAKE_REJECTED');
 
+      const isSeriesEpisode = type === 'series';
+      const [portalCommand, episodeNumber] = isSeriesEpisode ? cmd.split('||') : [cmd, ''];
       const params = new URLSearchParams({
-        type,
+        type: isSeriesEpisode ? 'vod' : type,
         action: 'create_link',
-        cmd,
+        cmd: portalCommand,
         JsHttpRequest: '1-xml',
       });
+      if (isSeriesEpisode) params.set('series', '1');
+      if (episodeNumber) params.set('episode', episodeNumber);
       const linkResponse = await fetch(endpoint + '?' + params.toString(), {
         headers: { ...headers, Authorization: 'Bearer ' + token },
         signal: AbortSignal.timeout(15000),
