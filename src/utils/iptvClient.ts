@@ -388,8 +388,8 @@ export async function syncSubscriptionFromBackend(
       lastSyncedAt: new Date().toISOString(),
       counts: {
         live: liveChannels.length,
-        films: 0,
-        series: 0,
+        films: films.length,
+        series: series.length,
       },
     };
 
