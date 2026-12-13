@@ -79,7 +79,7 @@ export async function syncSubscriptionFromBackend(
         logo: typeof item.stream_icon === 'string' ? item.stream_icon : '',
         group,
         country: detectCountryFromText(group, name),
-        streamUrl: `${base}/live/${encodeURIComponent(sub.username || '')}/${encodeURIComponent(sub.password || '')}/${streamId}.${String(item.container_extension || 'ts').replace(/^\\./, '')}`,
+        streamUrl: `${base}/live/${encodeURIComponent(sub.username || '')}/${encodeURIComponent(sub.password || '')}/${streamId}.${String(item.container_extension || 'ts').replace(/^\./, '')}`,
         streamId,
         tvgId: typeof item.epg_channel_id === 'string' ? item.epg_channel_id : '',
         isAdult: isAdultText(group, name) || String(item.is_adult) === '1',
@@ -124,7 +124,7 @@ export async function syncSubscriptionFromBackend(
         const entries = Array.isArray(rawEpisodes) ? rawEpisodes : [];
         seasons[seasonNumber] = entries.map((ep: Record<string, any>, epIndex: number) => {
           const episodeId = String(ep.id || ep.episode_id || `${sid}_s${seasonNumber}e${epIndex + 1}`);
-          const extension = String(ep.container_extension || 'mp4').replace(/^\\./, '');
+          const extension = String(ep.container_extension || 'mp4').replace(/^\./, '');
           const episodeNumber = Number(ep.episode_num || ep.episode_number || epIndex + 1);
           const epInfo = ep.info && typeof ep.info === 'object' ? ep.info : {};
           return {
@@ -298,8 +298,8 @@ export async function syncSubscriptionFromBackend(
     const json = await readApiJson(res, 'STALKER');
 
     const makeStalkerUrl = (cmd: unknown, type: 'itv' | 'vod' | 'series') => {
-      const raw = String(cmd || '').replace(/^ffmpeg\\s+/i, '').trim();
-      if (/^https?:\\/\\//i.test(raw)) return raw;
+      const raw = String(cmd || '').replace(/^ffmpeg\s+/i, '').trim();
+      if (/^https?:\/\//i.test(raw)) return raw;
       const params = new URLSearchParams({
         serverUrl: sub.serverUrl,
         macAddress: sub.macAddress || '',
