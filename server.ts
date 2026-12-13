@@ -95,76 +95,48 @@ function parseXtreamExpDate(rawExp: unknown): {
 }
 
 function parseM3uContent(content: string) {
-  const lines = content.split(/\r?\n/);
-  const channels: Array<{
-    id: string;
-    name: string;
-    logo: string;
-    group: string;
-    url: string;
-    tvgId: string;
-    kind: 'live' | 'film' | 'series';
+  const lines = content.replace(/^\\uFEFF/, '').split(/\\r?\\n/);
+  const items: Array<{
+    id: string; name: string; logo: string; group: string; url: string; tvgId: string;
+    kind: 'live' | 'film' | 'series'; seriesName?: string; seasonNumber?: number; episodeNumber?: number;
   }> = [];
+  let pendingMeta: { name: string; logo: string; group: string; tvgId: string; } | null = null;
 
-  let pendingMeta: {
-    name: string;
-    logo: string;
-    group: string;
-    tvgId: string;
-  } | null = null;
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
     if (!line) continue;
-
     if (line.startsWith('#EXTINF')) {
       const logoMatch = line.match(/tvg-logo="([^"]*)"/i);
       const groupMatch = line.match(/group-title="([^"]*)"/i);
       const idMatch = line.match(/tvg-id="([^"]*)"/i);
       const commaIdx = line.lastIndexOf(',');
-      const name = commaIdx !== -1 ? line.slice(commaIdx + 1).trim() : 'Channel';
-      pendingMeta = {
-        name: name || 'Channel',
-        logo: logoMatch?.[1] || '',
-        group: groupMatch?.[1] || 'General',
-        tvgId: idMatch?.[1] || '',
-      };
-    } else if (!line.startsWith('#')) {
-      const url = line;
-      const lowerUrl = url.toLowerCase();
-      const lowerGroup = (pendingMeta?.group || '').toLowerCase();
-      let kind: 'live' | 'film' | 'series' = 'live';
-      if (
-        lowerUrl.includes('/movie/') ||
-        lowerGroup.includes('vod') ||
-        lowerGroup.includes('film') ||
-        lowerGroup.includes('movie') ||
-        /\.(mp4|mkv|avi)$/i.test(lowerUrl)
-      ) {
-        kind = 'film';
-      } else if (
-        lowerUrl.includes('/series/') ||
-        lowerGroup.includes('series') ||
-        lowerGroup.includes('série') ||
-        /S\d{1,2}\s*E\d{1,2}/i.test(pendingMeta?.name || '')
-      ) {
-        kind = 'series';
-      }
-
-      channels.push({
-        id: `m3u_${channels.length + 1}_${crypto.createHash('md5').update(url).digest('hex').slice(0, 6)}`,
-        name: pendingMeta?.name || `Stream ${channels.length + 1}`,
-        logo: pendingMeta?.logo || '',
-        group: pendingMeta?.group || 'General',
-        url,
-        tvgId: pendingMeta?.tvgId || '',
-        kind,
-      });
-      pendingMeta = null;
+      const name = commaIdx >= 0 ? line.slice(commaIdx + 1).trim() : 'Channel';
+      pendingMeta = { name: name || 'Channel', logo: logoMatch?.[1] || '', group: groupMatch?.[1] || 'General', tvgId: idMatch?.[1] || '' };
+      continue;
     }
-  }
+    if (line.startsWith('#')) continue;
 
-  return channels;
+    const meta = pendingMeta || { name: `Stream ${items.length + 1}`, logo: '', group: 'General', tvgId: '' };
+    const lowerUrl = line.toLowerCase();
+    const lowerGroup = meta.group.toLowerCase();
+    const episodeMatch = meta.name.match(/^(.*?)(?:[ ._-]+s(\\d{1,2})[ ._-]*e(\\d{1,3})|[ ._-]+(\\d{1,2})x(\\d{1,3}))(?:\\b|$)/i);
+    const isSeries = lowerUrl.includes('/series/') || lowerGroup.includes('series') || lowerGroup.includes('série') ||
+      lowerGroup.includes('tv show') || lowerGroup.includes('shows') || Boolean(episodeMatch);
+    const isFilm = !isSeries && (lowerUrl.includes('/movie/') || lowerGroup.includes('vod') ||
+      lowerGroup.includes('film') || lowerGroup.includes('movie') || /\\.(mp4|mkv|avi|mov|wmv)(?:[?#]|$)/i.test(lowerUrl));
+    const kind: 'live' | 'film' | 'series' = isSeries ? 'series' : isFilm ? 'film' : 'live';
+    items.push({
+      id: `m3u_${items.length + 1}_${crypto.createHash('md5').update(line).digest('hex').slice(0, 8)}`,
+      name: meta.name, logo: meta.logo, group: meta.group, url: line, tvgId: meta.tvgId, kind,
+      ...(isSeries ? {
+        seriesName: episodeMatch?.[1]?.replace(/[._-]+$/, '').trim() || meta.name,
+        seasonNumber: episodeMatch ? Number(episodeMatch[2] || episodeMatch[4] || 1) : 1,
+        episodeNumber: episodeMatch ? Number(episodeMatch[3] || episodeMatch[5] || items.length + 1) : items.length + 1,
+      } : {}),
+    });
+    pendingMeta = null;
+  }
+  return items;
 }
 
 function normalizeBaseUrl(raw: string): string {
@@ -363,14 +335,10 @@ async function startServer() {
       }
 
       const fetchAction = async (action: string) => {
-        try {
-          const r = await fetch(`${authUrl}&action=${action}`, { signal: AbortSignal.timeout(12000) });
-          if (!r.ok) return [];
-          const json = await r.json();
-          return Array.isArray(json) ? json : [];
-        } catch {
-          return [];
-        }
+        const r = await fetch(`${authUrl}&action=${action}`, { signal: AbortSignal.timeout(30000) });
+        if (!r.ok) throw new Error(`XTREAM_${action.toUpperCase()}_HTTP_${r.status}`);
+        const value = await readUpstreamJson(r);
+        return Array.isArray(value) ? value : [];
       };
 
       const [liveCats, liveStreams, vodCats, vodStreams, seriesCats, seriesList] = await Promise.all([
@@ -381,6 +349,26 @@ async function startServer() {
         fetchAction('get_series_categories'),
         fetchAction('get_series'),
       ]);
+
+      // Fetch real season/episode metadata for each series in bounded batches.
+      const detailedSeries: Array<Record<string, unknown>> = [];
+      for (let offset = 0; offset < seriesList.length; offset += 8) {
+        const batch = seriesList.slice(offset, offset + 8);
+        const details = await Promise.all(batch.map(async (item: Record<string, unknown>) => {
+          const seriesId = item.series_id;
+          if (seriesId === undefined || seriesId === null) return { ...item, episodes: {} };
+          try {
+            const detailUrl = `${authUrl}&action=get_series_info&series_id=${encodeURIComponent(String(seriesId))}`;
+            const detailRes = await fetch(detailUrl, { signal: AbortSignal.timeout(20000) });
+            if (!detailRes.ok) return { ...item, episodes: {} };
+            const detail = await readUpstreamJson(detailRes);
+            return { ...item, info: detail?.info || {}, episodes: detail?.episodes || {} };
+          } catch {
+            return { ...item, episodes: {} };
+          }
+        }));
+        detailedSeries.push(...details);
+      }
 
       res.json({
         ok: true,
@@ -393,11 +381,12 @@ async function startServer() {
           activeCons: userInfo.active_cons || null,
         },
         liveCategories: liveCats,
-        liveStreams: liveStreams.slice(0, 1200),
+        liveStreams,
         vodCategories: vodCats,
-        vodStreams: vodStreams.slice(0, 800),
+        vodStreams,
         seriesCategories: seriesCats,
-        series: seriesList.slice(0, 500),
+        series: detailedSeries,
+        totals: { live: liveStreams.length, films: vodStreams.length, series: detailedSeries.length },
       });
     } catch (err) {
       res.status(502).json({
@@ -458,7 +447,7 @@ async function startServer() {
       res.json({
         ok: true,
         total: items.length,
-        items: items.slice(0, 2000),
+        items,
       });
     } catch (err) {
       res.status(502).json({
@@ -532,7 +521,7 @@ async function startServer() {
         });
         if (itvRes.ok) {
           const itvData = (await itvRes.json()) as { js?: { data?: Array<Record<string, unknown>> } };
-          channels = Array.isArray(itvData?.js?.data) ? itvData.js.data.slice(0, 1000) : [];
+          channels = Array.isArray(itvData?.js?.data) ? itvData.js.data : [];
         }
       } catch {
         // Keep accepted if date/profile check couldn't complete
