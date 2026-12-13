@@ -52,10 +52,7 @@ export async function syncSubscriptionFromBackend(
       }),
     });
 
-    const json = await res.json();
-    if (!res.ok || !json.ok) {
-      throw new Error(json.error || 'XTREAM_CONNECTION_ERROR');
-    }
+    const json = await readApiJson(res, 'XTREAM');
 
     const base: string = json.base;
     const catMap = new Map<string, string>();
@@ -186,7 +183,7 @@ export async function syncSubscriptionFromBackend(
         rawContent: sub.rawM3u,
       }),
     });
-    const json = await res.json();
+    const json = await readApiJson(res, 'M3U');
     if (!res.ok || !json.ok) {
       throw new Error(json.error || 'M3U_PARSE_ERROR');
     }
@@ -298,10 +295,7 @@ export async function syncSubscriptionFromBackend(
         macAddress: sub.macAddress || '',
       }),
     });
-    const json = await res.json();
-    if (!res.ok || !json.ok) {
-      throw new Error(json.error || 'STALKER_CONNECTION_ERROR');
-    }
+    const json = await readApiJson(res, 'STALKER');
 
     const liveChannels: LiveChannel[] = (json.channels || []).map((ch: Record<string, unknown>, idx: number) => {
       const name = String(ch.name || `Stalker Channel ${idx + 1}`);
