@@ -11,11 +11,14 @@ android {
         applicationId = "com.farah3d.iptv"
         minSdk = 23
         targetSdk = 34
-        versionCode = 1
-        versionName = "2.4.0"
+        versionCode = 2
+        versionName = "2.4.1"
 
         val appUrl = System.getenv("FARAH3D_APP_URL")
-            ?: "https://ais-pre-4qmvzntqdo4wkmhvlf2iwj-799014726425.europe-west2.run.app"
+            ?: throw GradleException("FARAH3D_APP_URL is required. Build only after the subscription API is deployed and verified.")
+        require(appUrl.startsWith("https://") || appUrl.startsWith("http://")) {
+            "FARAH3D_APP_URL must be an absolute HTTP(S) URL."
+        }
         buildConfigField("String", "APP_URL", "\"$appUrl\"")
     }
 
