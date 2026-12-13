@@ -450,7 +450,7 @@ async function startServer() {
           res.status(400).json({ ok: false, error: 'INVALID_M3U_URL' });
           return;
         }
-        const r = await fetch(cleanUrl, { signal: AbortSignal.timeout(15000) });
+        const r = await fetch(cleanUrl, { signal: AbortSignal.timeout(60000) });
         if (!r.ok) {
           res.status(502).json({ ok: false, error: `SERVER_HTTP_${r.status}` });
           return;
