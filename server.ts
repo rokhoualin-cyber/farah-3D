@@ -163,7 +163,7 @@ async function readUpstreamJson(response: globalThis.Response): Promise<any> {
 async function startServer() {
   const app = express();
   app.set('trust proxy', true);
-  app.use(express.json({ limit: '5mb' }));
+  app.use(express.json({ limit: '50mb' }));
 
   // App Version & Auto-Update Check Endpoint
   app.get('/api/version', (_req: Request, res: Response) => {
@@ -326,7 +326,7 @@ async function startServer() {
         return;
       }
 
-      const authData = (await authRes.json()) as {
+      const authData = (await readUpstreamJson(authRes)) as {
         user_info?: Record<string, unknown>;
         server_info?: Record<string, unknown>;
       };
@@ -502,7 +502,7 @@ async function startServer() {
         return;
       }
 
-      const data = (await r.json()) as { js?: { token?: string } };
+      const data = (await readUpstreamJson(r)) as { js?: { token?: string } };
       const token = data?.js?.token || '';
       if (!token) {
         res.status(401).json({ ok: false, error: 'STALKER_HANDSHAKE_REJECTED' });
@@ -521,7 +521,7 @@ async function startServer() {
           signal: AbortSignal.timeout(8000),
         });
         if (profileRes.ok) {
-          const pData = (await profileRes.json()) as { js?: { expire_billing_date?: string } };
+          const pData = (await readUpstreamJson(profileRes)) as { js?: { expire_billing_date?: string } };
           expCheck = parseXtreamExpDate(pData?.js?.expire_billing_date);
         }
 
@@ -533,11 +533,46 @@ async function startServer() {
           signal: AbortSignal.timeout(12000),
         });
         if (itvRes.ok) {
-          const itvData = (await itvRes.json()) as { js?: { data?: Array<Record<string, unknown>> } };
+          const itvData = (await readUpstreamJson(itvRes)) as { js?: { data?: Array<Record<string, unknown>> } };
           channels = Array.isArray(itvData?.js?.data) ? itvData.js.data : [];
         }
       } catch {
         // Keep accepted if date/profile check couldn't complete
+      }
+
+      const portalHeaders = {
+        Authorization: `Bearer ${token}`,
+        Cookie: `mac=${encodeURIComponent(cleanMac)}; stb_lang=fr; timezone=Europe/Paris`,
+        'User-Agent': 'Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 MAG200 stbapp',
+      };
+      const fetchPortalList = async (type: 'vod' | 'series') => {
+        const all: Array<Record<string, unknown>> = [];
+        for (let page = 1; page <= 1000; page++) {
+          const listUrl = `${endpoint}?type=${type}&action=get_ordered_list&sortby=number&p=${page}&JsHttpRequest=1-xml`;
+          const listRes = await fetch(listUrl, { headers: portalHeaders, signal: AbortSignal.timeout(15000) });
+          if (!listRes.ok) break;
+          const listData = await readUpstreamJson(listRes);
+          const payload = listData?.js || {};
+          const pageItems = Array.isArray(payload.data) ? payload.data : [];
+          if (!pageItems.length) break;
+          all.push(...pageItems);
+          const total = Number(payload.total_items || payload.totalItems || 0);
+          const pageSize = Number(payload.max_page_items || pageItems.length || 1);
+          if (total > 0 && all.length >= total) break;
+          if (pageItems.length < pageSize) break;
+        }
+        return all;
+      };
+
+      let vodItems: Array<Record<string, unknown>> = [];
+      let seriesItems: Array<Record<string, unknown>> = [];
+      try {
+        [vodItems, seriesItems] = await Promise.all([
+          fetchPortalList('vod'),
+          fetchPortalList('series'),
+        ]);
+      } catch {
+        // Some Stalker portals expose live TV only; keep every catalog they do provide.
       }
 
       if (!expCheck.valid) {
@@ -555,6 +590,9 @@ async function startServer() {
         expiresAt: expCheck.expiresAt,
         daysRemaining: expCheck.daysRemaining,
         channels,
+        vod: vodItems,
+        series: seriesItems,
+        totals: { live: channels.length, films: vodItems.length, series: seriesItems.length },
       });
     } catch (err) {
       res.status(502).json({
