@@ -369,6 +369,10 @@ async function startServer() {
         fetchAction('get_series'),
       ]);
 
+      if (!liveStreams.length && !vodStreams.length && !seriesList.length) {
+        throw new Error('XTREAM_CATALOG_EMPTY' + (actionErrors.length ? ':' + actionErrors.join('|') : ''));
+      }
+
       // Fetch real season/episode metadata for each series in bounded batches.
       const detailedSeries: Array<Record<string, unknown>> = [];
       for (let offset = 0; offset < seriesList.length; offset += 8) {
@@ -575,8 +579,8 @@ async function startServer() {
       let seriesItems: Array<Record<string, unknown>> = [];
       try {
         [vodItems, seriesItems] = await Promise.all([
-          fetchPortalList('vod'),
-          fetchPortalList('series'),
+          fetchPortalList('vod').catch(() => []),
+          fetchPortalList('series').catch(() => []),
         ]);
       } catch {
         // Some Stalker portals expose live TV only; keep every catalog they do provide.
