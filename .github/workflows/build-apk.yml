@@ -2,7 +2,7 @@ name: Build FARAH3D Android TV APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, fix/farah3d-require-live-subscription-api ]
   workflow_dispatch:
     inputs:
       app_url:
@@ -20,7 +20,7 @@ jobs:
 
       - name: Verify deployed subscription API
         env:
-          APP_URL: ${{ github.event.inputs.app_url || vars.FARAH3D_APP_URL }}
+          APP_URL: ${{ github.event.inputs.app_url || vars.FARAH3D_APP_URL || 'https://farah-3d-1.onrender.com' }}
         run: |
           set -euo pipefail
           if [ -z "${APP_URL:-}" ]; then
@@ -81,7 +81,7 @@ jobs:
       - name: Build FARAH3D Debug APK
         working-directory: android-tv
         env:
-          FARAH3D_APP_URL: ${{ github.event.inputs.app_url || vars.FARAH3D_APP_URL }}
+          FARAH3D_APP_URL: ${{ github.event.inputs.app_url || vars.FARAH3D_APP_URL || 'https://farah-3d-1.onrender.com' }}
         run: gradle assembleDebug --no-daemon
 
       - name: Rename APK to FARAH3D.apk
