@@ -405,7 +405,8 @@ async function startServer() {
         vodStreams,
         seriesCategories: seriesCats,
         series: detailedSeries,
-        totals: { live: liveStreams.length, films: vodStreams.length, series: detailedSeries.length },\n        warnings: actionErrors,
+        totals: { live: liveStreams.length, films: vodStreams.length, series: detailedSeries.length },
+        warnings: actionErrors,
       });
     } catch (err) {
       res.status(502).json({
