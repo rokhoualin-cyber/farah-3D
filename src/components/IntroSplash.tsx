@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
+import { FarahLogo } from './FarahLogo';
 
 interface IntroSplashProps {
   skipLabel: string;
@@ -10,7 +11,7 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({ skipLabel, onFinish })
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
-    const durationMs = 10000; // 10-second FARAH3D cinematic logo intro
+    const durationMs = 10000; // Keep the existing 10-second intro duration
     const start = Date.now();
     const interval = setInterval(() => {
       const elapsed = Date.now() - start;
@@ -63,14 +64,7 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({ skipLabel, onFinish })
         transition={{ duration: 1.8, ease: [0.16, 1, 0.3, 1] }}
         className="relative z-10 flex flex-col items-center text-center px-6"
       >
-        <motion.img
-          src="/farah3d-intro.svg"
-          alt="FARAH3D Cinema"
-          initial={{ opacity: 0, scale: 0.78, rotate: -2 }}
-          animate={{ opacity: 1, scale: 1, rotate: 0 }}
-          transition={{ duration: 2.4, ease: [0.16, 1, 0.3, 1] }}
-          className="block w-[min(92vw,1100px)] max-h-[72vh] object-contain drop-shadow-[0_0_42px_rgba(245,158,11,0.35)]"
-        />
+        <FarahLogo size="lg" showTagline />
       </motion.div>
 
       <div className="absolute bottom-14 flex flex-col items-center gap-4 w-64">
