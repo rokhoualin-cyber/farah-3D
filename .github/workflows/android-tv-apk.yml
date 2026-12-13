@@ -1,0 +1,96 @@
+name: Build Android TV APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/android-tv-apk.yml"
+      - "src/**"
+      - "package.json"
+      - "vite.config.ts"
+      - "server.ts"
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install app dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Add Capacitor Android runtime
+        run: npm install --no-save --no-audit --no-fund @capacitor/core@7 @capacitor/android@7 @capacitor/cli@7
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Configure Capacitor for the live app
+        run: |
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.rokhoualin.farah3d",
+            "appName": "FARAH3D",
+            "webDir": "dist",
+            "server": {
+              "url": "https://ais-pre-4qmvzntqdo4wkmhvlf2iwj-799014726425.europe-west2.run.app",
+              "cleartext": false,
+              "allowNavigation": [
+                "ais-pre-4qmvzntqdo4wkmhvlf2iwj-799014726425.europe-west2.run.app"
+              ]
+            }
+          }
+          EOF
+          npx cap add android
+          npx cap sync android
+
+      - name: Enable Android TV launcher support
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          s = s.replace(
+              '<application',
+              '<uses-feature android:name="android.software.leanback" android:required="false" />\\n    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\\n    <application',
+              1
+          )
+          marker = '<category android:name="android.intent.category.LAUNCHER" />'
+          tv = marker + '\\n                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />'
+          if marker in s and 'LEANBACK_LAUNCHER' not in s:
+              s = s.replace(marker, tv, 1)
+          p.write_text(s)
+          PY
+
+      - name: Build installable debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FARAH3D-AndroidTV-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
