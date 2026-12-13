@@ -602,6 +602,59 @@ async function startServer() {
     }
   });
 
+  // Resolve Stalker portal commands into a playable media URL.
+  app.get('/api/iptv/stalker/stream', async (req: Request, res: Response) => {
+    try {
+      const serverUrl = String(req.query.serverUrl || '');
+      const macAddress = String(req.query.macAddress || '').trim().toUpperCase();
+      const cmd = String(req.query.cmd || '');
+      const type = String(req.query.type || 'itv');
+      if (!serverUrl || !cmd || !['itv', 'vod', 'series'].includes(type)) {
+        res.status(400).json({ ok: false, error: 'STALKER_STREAM_PARAMETERS_MISSING' });
+        return;
+      }
+      if (!/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(macAddress)) {
+        res.status(400).json({ ok: false, error: 'INVALID_MAC_ADDRESS' });
+        return;
+      }
+      const base = normalizeBaseUrl(serverUrl);
+      const endpoint = base.endsWith('.php') ? base : base + '/portal.php';
+      const cookie = 'mac=' + encodeURIComponent(macAddress) + '; stb_lang=fr; timezone=Europe/Paris';
+      const headers = {
+        Cookie: cookie,
+        'User-Agent': 'Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 MAG200 stbapp',
+      };
+      const handshake = await fetch(endpoint + '?type=stb&action=handshake&token=&JsHttpRequest=1-xml', {
+        headers, signal: AbortSignal.timeout(10000),
+      });
+      if (!handshake.ok) throw new Error('STALKER_HANDSHAKE_HTTP_' + handshake.status);
+      const handshakeData = await readUpstreamJson(handshake);
+      const token = String(handshakeData?.js?.token || '');
+      if (!token) throw new Error('STALKER_HANDSHAKE_REJECTED');
+
+      const params = new URLSearchParams({
+        type,
+        action: 'create_link',
+        cmd,
+        JsHttpRequest: '1-xml',
+      });
+      const linkResponse = await fetch(endpoint + '?' + params.toString(), {
+        headers: { ...headers, Authorization: 'Bearer ' + token },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!linkResponse.ok) throw new Error('STALKER_CREATE_LINK_HTTP_' + linkResponse.status);
+      const linkData = await readUpstreamJson(linkResponse);
+      const rawLink = String(linkData?.js?.cmd || linkData?.js?.url || '');
+      const playableUrl = rawLink.replace(/^ffmpeg\\s+/i, '').trim();
+      if (!/^https?:\\/\\//i.test(playableUrl)) {
+        throw new Error('STALKER_PLAYABLE_LINK_NOT_RETURNED');
+      }
+      res.redirect(302, playableUrl);
+    } catch (err) {
+      res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'STALKER_STREAM_RESOLUTION_FAILED' });
+    }
+  });
+
   // Streaming CORS & Manifest Proxy for HLS (.m3u8) and Media Segments
   app.get('/api/iptv/proxy', async (req: Request, res: Response) => {
     const target = req.query.url;
