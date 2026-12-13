@@ -95,7 +95,7 @@ function parseXtreamExpDate(rawExp: unknown): {
 }
 
 function parseM3uContent(content: string) {
-  const lines = content.replace(/^\\uFEFF/, '').split(/\\r?\\n/);
+  const lines = content.replace(/^\uFEFF/, '').split(/\r?\n/);
   const items: Array<{
     id: string; name: string; logo: string; group: string; url: string; tvgId: string;
     kind: 'live' | 'film' | 'series'; seriesName?: string; seasonNumber?: number; episodeNumber?: number;
@@ -119,11 +119,11 @@ function parseM3uContent(content: string) {
     const meta = pendingMeta || { name: `Stream ${items.length + 1}`, logo: '', group: 'General', tvgId: '' };
     const lowerUrl = line.toLowerCase();
     const lowerGroup = meta.group.toLowerCase();
-    const episodeMatch = meta.name.match(/^(.*?)(?:[ ._-]+s(\\d{1,2})[ ._-]*e(\\d{1,3})|[ ._-]+(\\d{1,2})x(\\d{1,3}))(?:\\b|$)/i);
+    const episodeMatch = meta.name.match(/^(.*?)(?:[ ._-]+s(\d{1,2})[ ._-]*e(\d{1,3})|[ ._-]+(\d{1,2})x(\d{1,3}))(?:\b|$)/i);
     const isSeries = lowerUrl.includes('/series/') || lowerGroup.includes('series') || lowerGroup.includes('série') ||
       lowerGroup.includes('tv show') || lowerGroup.includes('shows') || Boolean(episodeMatch);
     const isFilm = !isSeries && (lowerUrl.includes('/movie/') || lowerGroup.includes('vod') ||
-      lowerGroup.includes('film') || lowerGroup.includes('movie') || /\\.(mp4|mkv|avi|mov|wmv)(?:[?#]|$)/i.test(lowerUrl));
+      lowerGroup.includes('film') || lowerGroup.includes('movie') || /\.(mp4|mkv|avi|mov|wmv)(?:[?#]|$)/i.test(lowerUrl));
     const kind: 'live' | 'film' | 'series' = isSeries ? 'series' : isFilm ? 'film' : 'live';
     items.push({
       id: `m3u_${items.length + 1}_${crypto.createHash('md5').update(line).digest('hex').slice(0, 8)}`,
@@ -140,11 +140,24 @@ function parseM3uContent(content: string) {
 }
 
 function normalizeBaseUrl(raw: string): string {
-  let clean = raw.trim().replace(/\/+$/, '');
-  if (!/^https?:\/\//i.test(clean)) {
-    clean = `http://${clean}`;
+  let clean = String(raw || '').trim();
+  if (!clean) throw new Error('MISSING_SERVER_URL');
+  if (!/^https?:\/\//i.test(clean)) clean = 'http://' + clean;
+  const parsed = new URL(clean);
+  parsed.search = '';
+  parsed.hash = '';
+  parsed.pathname = parsed.pathname.replace(/\/(?:player_api|portal|get)\.php$/i, '').replace(/\/+$/, '');
+  return parsed.toString().replace(/\/$/, '');
+}
+
+async function readUpstreamJson(response: globalThis.Response): Promise<any> {
+  const text = await response.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    const preview = text.replace(/\s+/g, ' ').slice(0, 160);
+    throw new Error('UPSTREAM_NOT_JSON: ' + (preview || 'empty response'));
   }
-  return clean;
 }
 
 async function startServer() {
