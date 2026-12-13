@@ -645,8 +645,8 @@ async function startServer() {
       if (!linkResponse.ok) throw new Error('STALKER_CREATE_LINK_HTTP_' + linkResponse.status);
       const linkData = await readUpstreamJson(linkResponse);
       const rawLink = String(linkData?.js?.cmd || linkData?.js?.url || '');
-      const playableUrl = rawLink.replace(/^ffmpeg\\s+/i, '').trim();
-      if (!/^https?:\\/\\//i.test(playableUrl)) {
+      const playableUrl = rawLink.replace(/^ffmpeg\s+/i, '').trim();
+      if (!/^https?:\/\//i.test(playableUrl)) {
         throw new Error('STALKER_PLAYABLE_LINK_NOT_RETURNED');
       }
       res.redirect(302, playableUrl);
