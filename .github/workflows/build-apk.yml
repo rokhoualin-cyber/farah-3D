@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       app_url:
-        description: 'Deployed FARAH3D Web URL'
+        description: 'URL of the deployed FARAH3D service (must answer /api/health)'
         required: false
-        default: 'https://ais-pre-4qmvzntqdo4wkmhvlf2iwj-799014726425.europe-west2.run.app'
+        type: string
 
 jobs:
   build-apk:
@@ -18,10 +18,44 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Verify deployed subscription API
+        env:
+          APP_URL: ${{ github.event.inputs.app_url || vars.FARAH3D_APP_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${APP_URL:-}" ]; then
+            echo "::error::FARAH3D_APP_URL is not configured. Deploy the service and set this repository variable, or provide app_url when running this workflow."
+            exit 1
+          fi
+          APP_URL="${APP_URL%/}"
+          if ! [[ "$APP_URL" =~ ^https?:// ]]; then
+            echo "::error::FARAH3D_APP_URL must start with http:// or https://"
+            exit 1
+          fi
+          HEALTH_JSON="$(curl --fail --silent --show-error --max-time 20 "$APP_URL/api/health")"
+          echo "$HEALTH_JSON" | node -e '
+            let body = "";
+            process.stdin.on("data", chunk => body += chunk);
+            process.stdin.on("end", () => {
+              try {
+                const data = JSON.parse(body);
+                const required = ["xtream", "m3u", "m3u8", "stalker"];
+                if (data.ok !== true || !required.every(type => data.subscriptions?.includes(type))) {
+                  throw new Error("Health response does not confirm all subscription protocols");
+                }
+                console.log("Subscription API health check passed:", data.service);
+              } catch (error) {
+                console.error(error.message);
+                process.exit(1);
+              }
+            });
+          '
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
       - name: Validate IPTV app source
         run: |
           npm install --legacy-peer-deps --no-audit --no-fund
@@ -37,8 +71,6 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
-          # The legacy "tools" SDK package no longer exists. Install only
-          # the maintained SDK packages required by this Android project.
           packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
 
       - name: Setup Gradle
@@ -49,7 +81,7 @@ jobs:
       - name: Build FARAH3D Debug APK
         working-directory: android-tv
         env:
-          FARAH3D_APP_URL: ${{ github.event.inputs.app_url || 'https://ais-pre-4qmvzntqdo4wkmhvlf2iwj-799014726425.europe-west2.run.app' }}
+          FARAH3D_APP_URL: ${{ github.event.inputs.app_url || vars.FARAH3D_APP_URL }}
         run: gradle assembleDebug --no-daemon
 
       - name: Rename APK to FARAH3D.apk
