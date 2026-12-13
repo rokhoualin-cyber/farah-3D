@@ -297,11 +297,21 @@ export async function syncSubscriptionFromBackend(
     });
     const json = await readApiJson(res, 'STALKER');
 
+    const makeStalkerUrl = (cmd: unknown, type: 'itv' | 'vod' | 'series') => {
+      const raw = String(cmd || '').replace(/^ffmpeg\\s+/i, '').trim();
+      if (/^https?:\\/\\//i.test(raw)) return raw;
+      const params = new URLSearchParams({
+        serverUrl: sub.serverUrl,
+        macAddress: sub.macAddress || '',
+        cmd: raw,
+        type,
+      });
+      return `/api/iptv/stalker/stream?${params.toString()}`;
+    };
+
     const liveChannels: LiveChannel[] = (json.channels || []).map((ch: Record<string, unknown>, idx: number) => {
       const name = String(ch.name || `Stalker Channel ${idx + 1}`);
       const group = String(ch.tv_genre_id || 'Stalker TV');
-      const cmd = String(ch.cmd || '');
-      const cleanCmd = cmd.replace(/^ffmpeg\s+/i, '').trim();
       return {
         id: `${sub.id}_stk_${ch.id || idx}`,
         subscriptionId: sub.id,
@@ -309,10 +319,63 @@ export async function syncSubscriptionFromBackend(
         logo: typeof ch.logo === 'string' ? ch.logo : '',
         group,
         country: detectCountryFromText(group, name),
-        streamUrl: cleanCmd.startsWith('http') ? cleanCmd : `${sub.serverUrl}`,
+        streamUrl: makeStalkerUrl(ch.cmd, 'itv'),
         isAdult: isAdultText(group, name),
         isKids: isKidsText(group, name),
         isSport: isSportText(group, name),
+      };
+    });
+
+    const films: FilmItem[] = (json.vod || []).map((item: Record<string, any>, idx: number) => {
+      const title = String(item.name || item.title || `Film ${idx + 1}`);
+      const group = String(item.category_name || item.genre || 'VOD');
+      return {
+        id: `${sub.id}_stk_vod_${item.id || idx}`,
+        subscriptionId: sub.id,
+        title,
+        poster: String(item.screenshot_uri || item.logo || item.cover || POSTER_ARTWORKS.nebula),
+        category: group,
+        country: detectCountryFromText(group, title),
+        year: String(item.year || '2025'),
+        genre: group,
+        duration: String(item.time || 'VOD'),
+        synopsis: String(item.description || title),
+        streamUrl: makeStalkerUrl(item.cmd, 'vod'),
+        isKids: isKidsText(group, title),
+      };
+    });
+
+    const series: SeriesItem[] = (json.series || []).map((item: Record<string, any>, idx: number) => {
+      const title = String(item.name || item.title || `Series ${idx + 1}`);
+      const group = String(item.category_name || item.genre || 'Series');
+      const rawEpisodes = Array.isArray(item.episodes) ? item.episodes : [];
+      const episodes = rawEpisodes.map((ep: Record<string, any>, epIndex: number) => {
+        const seasonNumber = Math.max(1, Number(ep.season || ep.season_number || 1));
+        const episodeNumber = Math.max(1, Number(ep.episode || ep.episode_num || epIndex + 1));
+        return {
+          id: `${sub.id}_stk_ep_${ep.id || epIndex}`,
+          seasonNumber,
+          episodeNumber,
+          title: String(ep.name || ep.title || `${title} — Épisode ${episodeNumber}`),
+          duration: String(ep.time || '45 min'),
+          synopsis: String(ep.description || title),
+          streamUrl: makeStalkerUrl(ep.cmd, 'series'),
+        };
+      });
+      const seasons: Record<number, any[]> = {};
+      for (const ep of episodes) (seasons[ep.seasonNumber] ||= []).push(ep);
+      return {
+        id: `${sub.id}_stk_series_${item.id || idx}`,
+        subscriptionId: sub.id,
+        title,
+        poster: String(item.cover || item.screenshot_uri || POSTER_ARTWORKS.medina),
+        category: group,
+        country: detectCountryFromText(group, title),
+        year: String(item.year || '2025'),
+        genre: group,
+        synopsis: String(item.description || title),
+        isKids: isKidsText(group, title),
+        seasons,
       };
     });
 
@@ -330,7 +393,7 @@ export async function syncSubscriptionFromBackend(
       },
     };
 
-    return { updatedSub, data: { liveChannels, films: [], series: [] } };
+    return { updatedSub, data: { liveChannels, films, series } };
   }
 
   throw new Error('UNSUPPORTED_PROTOCOL');
