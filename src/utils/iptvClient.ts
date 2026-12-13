@@ -13,6 +13,21 @@ import {
 } from './countryUtils';
 import { POSTER_ARTWORKS } from '../data/starterCatalog';
 
+async function readApiJson(response: Response, source: string): Promise<any> {
+  const body = await response.text();
+  let data: any;
+  try {
+    data = JSON.parse(body);
+  } catch {
+    const contentType = response.headers.get('content-type') || 'unknown';
+    throw new Error(`${source}_API_INVALID_RESPONSE_${response.status}_${contentType}`);
+  }
+  if (!response.ok || data?.ok === false) {
+    throw new Error(String(data?.error || `${source}_HTTP_${response.status}`));
+  }
+  return data;
+}
+
 export interface SyncedPlaylistData {
   liveChannels: LiveChannel[];
   films: FilmItem[];
@@ -100,36 +115,48 @@ export async function syncSubscriptionFromBackend(
       };
     });
 
-    const series: SeriesItem[] = (json.series || []).map((item: Record<string, unknown>, idx: number) => {
-      const title = String(item.name || `Series ${idx + 1}`);
+    const series: SeriesItem[] = (json.series || []).map((item: Record<string, any>, idx: number) => {
+      const info = item.info && typeof item.info === 'object' ? item.info : {};
+      const title = String(item.name || info.name || `Series ${idx + 1}`);
       const category = serCatMap.get(String(item.category_id)) || 'Series';
       const sid = String(item.series_id || idx + 1);
+      const episodeGroups = item.episodes && typeof item.episodes === 'object' ? item.episodes : {};
+      const seasons: Record<number, any[]> = {};
+      for (const [seasonKey, rawEpisodes] of Object.entries(episodeGroups)) {
+        const seasonNumber = Number(seasonKey) || 1;
+        const entries = Array.isArray(rawEpisodes) ? rawEpisodes : [];
+        seasons[seasonNumber] = entries.map((ep: Record<string, any>, epIndex: number) => {
+          const episodeId = String(ep.id || ep.episode_id || `${sid}_s${seasonNumber}e${epIndex + 1}`);
+          const extension = String(ep.container_extension || 'mp4').replace(/^\\./, '');
+          const episodeNumber = Number(ep.episode_num || ep.episode_number || epIndex + 1);
+          const epInfo = ep.info && typeof ep.info === 'object' ? ep.info : {};
+          return {
+            id: `${sub.id}_ser_${sid}_${episodeId}`,
+            seasonNumber,
+            episodeNumber,
+            title: String(ep.title || epInfo.name || `${title} — S${seasonNumber}E${episodeNumber}`),
+            duration: String(epInfo.duration || epInfo.duration_secs || '45 min'),
+            synopsis: String(epInfo.plot || info.plot || title),
+            thumbnail: typeof epInfo.movie_image === 'string' ? epInfo.movie_image : undefined,
+            streamUrl: `${base}/series/${encodeURIComponent(sub.username || '')}/${encodeURIComponent(sub.password || '')}/${encodeURIComponent(episodeId)}.${extension}`,
+          };
+        });
+      }
       return {
         id: `${sub.id}_ser_${sid}`,
         subscriptionId: sub.id,
         title,
-        poster: typeof item.cover === 'string' && item.cover ? item.cover : POSTER_ARTWORKS.medina,
+        poster: typeof item.cover === 'string' && item.cover ? item.cover : (typeof info.cover === 'string' && info.cover ? info.cover : POSTER_ARTWORKS.medina),
+        backdrop: Array.isArray(info.backdrop_path) ? info.backdrop_path[0] : undefined,
         category,
         country: detectCountryFromText(category, title),
-        year: String(item.releaseDate || '2025').slice(0, 4),
-        genre: String(item.genre || category),
-        synopsis: String(item.plot || `${title} — ${category}`),
+        year: String(info.releaseDate || info.release_date || '2025').slice(0, 4),
+        genre: String(info.genre || category),
+        synopsis: String(info.plot || `${title} — ${category}`),
         isNew: idx < 10,
         isPopular: idx < 15,
         isKids: isKidsText(category, title),
-        seasons: {
-          1: [
-            {
-              id: `${sub.id}_ser_${sid}_e1`,
-              seasonNumber: 1,
-              episodeNumber: 1,
-              title: `${title} — Épisode 1`,
-              duration: '45 min',
-              synopsis: String(item.plot || title),
-              streamUrl: `${base}/series/${encodeURIComponent(sub.username || '')}/${encodeURIComponent(sub.password || '')}/${sid}.mp4`,
-            },
-          ],
-        },
+        seasons: Object.keys(seasons).length ? seasons : {},
       };
     });
 
@@ -166,7 +193,7 @@ export async function syncSubscriptionFromBackend(
 
     const liveChannels: LiveChannel[] = [];
     const films: FilmItem[] = [];
-    const series: SeriesItem[] = [];
+    const seriesByName = new Map<string, SeriesItem>();
 
     for (const item of json.items || []) {
       const name = String(item.name || 'Stream');
@@ -190,31 +217,37 @@ export async function syncSubscriptionFromBackend(
           isKids: isKidsText(group, name),
         });
       } else if (item.kind === 'series') {
-        series.push({
+        const seriesTitle = String(item.seriesName || name).trim() || name;
+        const key = seriesTitle.toLocaleLowerCase();
+        let seriesItem = seriesByName.get(key);
+        if (!seriesItem) {
+          seriesItem = {
+            id: `${sub.id}_series_${encodeURIComponent(key)}`,
+            subscriptionId: sub.id,
+            title: seriesTitle,
+            poster: item.logo || POSTER_ARTWORKS.medina,
+            category: group,
+            country,
+            year: '2025',
+            genre: group,
+            synopsis: `${seriesTitle} (${group})`,
+            isNew: seriesByName.size < 10,
+            isKids: isKidsText(group, seriesTitle),
+            seasons: {},
+          };
+          seriesByName.set(key, seriesItem);
+        }
+        const seasonNumber = Math.max(1, Number(item.seasonNumber) || 1);
+        const episodeNumber = Math.max(1, Number(item.episodeNumber) || (seriesItem.seasons[seasonNumber]?.length || 0) + 1);
+        const seasonEpisodes = seriesItem.seasons[seasonNumber] || (seriesItem.seasons[seasonNumber] = []);
+        seasonEpisodes.push({
           id: `${sub.id}_${item.id}`,
-          subscriptionId: sub.id,
+          seasonNumber,
+          episodeNumber,
           title: name,
-          poster: item.logo || POSTER_ARTWORKS.medina,
-          category: group,
-          country,
-          year: '2025',
-          genre: group,
-          synopsis: `${name} (${group})`,
-          isNew: series.length < 10,
-          isKids: isKidsText(group, name),
-          seasons: {
-            1: [
-              {
-                id: `${sub.id}_${item.id}_e1`,
-                seasonNumber: 1,
-                episodeNumber: 1,
-                title: name,
-                duration: '42 min',
-                synopsis: group,
-                streamUrl: item.url,
-              },
-            ],
-          },
+          duration: '42 min',
+          synopsis: group,
+          streamUrl: item.url,
         });
       } else {
         liveChannels.push({
@@ -230,6 +263,12 @@ export async function syncSubscriptionFromBackend(
           isKids: isKidsText(group, name),
           isSport: isSportText(group, name),
         });
+      }
+    }
+    const series = Array.from(seriesByName.values());
+    for (const entry of series) {
+      for (const episodes of Object.values(entry.seasons)) {
+        episodes.sort((a, b) => a.episodeNumber - b.episodeNumber);
       }
     }
 
