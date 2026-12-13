@@ -165,6 +165,11 @@ async function startServer() {
   app.set('trust proxy', true);
   app.use(express.json({ limit: '50mb' }));
 
+  // Lightweight health check used to verify the subscription API is deployed.
+  app.get('/api/health', (_req: Request, res: Response) => {
+    res.json({ ok: true, service: 'farah3d-iptv-api', subscriptions: ['xtream', 'm3u', 'm3u8', 'stalker'] });
+  });
+
   // App Version & Auto-Update Check Endpoint
   app.get('/api/version', (_req: Request, res: Response) => {
     res.json({
@@ -835,8 +840,9 @@ async function startServer() {
     }
   }
 
-  app.listen(3000, '0.0.0.0', () => {
-    console.log('IPTV server listening on http://0.0.0.0:3000');
+  const port = Number(process.env.PORT) || 3000;
+  app.listen(port, '0.0.0.0', () => {
+    console.log(`IPTV server listening on http://0.0.0.0:${port}`);
   });
 }
 
