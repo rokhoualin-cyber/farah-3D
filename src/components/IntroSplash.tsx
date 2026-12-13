@@ -64,7 +64,7 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({ skipLabel, onFinish })
         className="relative z-10 flex flex-col items-center text-center px-6"
       >
         <motion.img
-          src="/farah3d-intro.png"
+          src="/farah3d-intro.svg"
           alt="FARAH3D Cinema"
           initial={{ opacity: 0, scale: 0.78, rotate: -2 }}
           animate={{ opacity: 1, scale: 1, rotate: 0 }}
