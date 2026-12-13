@@ -347,11 +347,17 @@ async function startServer() {
         return;
       }
 
+      const actionErrors: string[] = [];
       const fetchAction = async (action: string) => {
-        const r = await fetch(`${authUrl}&action=${action}`, { signal: AbortSignal.timeout(30000) });
-        if (!r.ok) throw new Error(`XTREAM_${action.toUpperCase()}_HTTP_${r.status}`);
-        const value = await readUpstreamJson(r);
-        return Array.isArray(value) ? value : [];
+        try {
+          const r = await fetch(`${authUrl}&action=${action}`, { signal: AbortSignal.timeout(30000) });
+          if (!r.ok) throw new Error(`HTTP_${r.status}`);
+          const value = await readUpstreamJson(r);
+          return Array.isArray(value) ? value : [];
+        } catch (error) {
+          actionErrors.push(action + ':' + (error instanceof Error ? error.message : 'FAILED'));
+          return [];
+        }
       };
 
       const [liveCats, liveStreams, vodCats, vodStreams, seriesCats, seriesList] = await Promise.all([
@@ -399,7 +405,7 @@ async function startServer() {
         vodStreams,
         seriesCategories: seriesCats,
         series: detailedSeries,
-        totals: { live: liveStreams.length, films: vodStreams.length, series: detailedSeries.length },
+        totals: { live: liveStreams.length, films: vodStreams.length, series: detailedSeries.length },\n        warnings: actionErrors,
       });
     } catch (err) {
       res.status(502).json({
