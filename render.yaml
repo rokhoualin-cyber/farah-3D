@@ -2,6 +2,7 @@ services:
   - type: web
     name: farah3d-iptv
     runtime: docker
+    plan: free
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /api/health
