@@ -605,7 +605,7 @@ async function startServer() {
               for (let seasonIndex = 0; seasonIndex < seasons.length; seasonIndex++) {
                 const season = seasons[seasonIndex] || {};
                 const seasonName = String(season.name || '');
-                const seasonNumber = Number(season.season_number || season.season || seasonName.match(/\\d+/)?.[0] || seasonIndex + 1);
+                const seasonNumber = Number(season.season_number || season.season || seasonName.match(/\d+/)?.[0] || seasonIndex + 1);
                 const seasonEpisodes = Array.isArray(season.series) ? season.series : [];
                 for (let episodeIndex = 0; episodeIndex < seasonEpisodes.length; episodeIndex++) {
                   const episode = seasonEpisodes[episodeIndex];
