@@ -1,0 +1,8 @@
+{
+  "name": "FARAH3D",
+  "description": "FARAH3D — Application IPTV premium pour Live TV, Films, Séries, Sport et Kids avec lecteur intégré, multi-abonnements (Xtream, M3U, Stalker) et appairage QR.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
