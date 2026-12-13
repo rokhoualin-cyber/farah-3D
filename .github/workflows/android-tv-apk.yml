@@ -72,7 +72,9 @@ jobs:
           from pathlib import Path
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
-          s = s.replace('<application', '<application android:icon="@drawable/app_icon" android:banner="@drawable/tv_banner"', 1)
+          import re
+          s = re.sub(r'android:icon="[^"]+"', 'android:icon="@drawable/app_icon"', s, count=1)
+          s = s.replace('<application', '<application android:banner="@drawable/tv_banner"', 1)
           p.write_text(s)
           PY
 
