@@ -79,7 +79,7 @@ export async function syncSubscriptionFromBackend(
         logo: typeof item.stream_icon === 'string' ? item.stream_icon : '',
         group,
         country: detectCountryFromText(group, name),
-        streamUrl: `${base}/live/${encodeURIComponent(sub.username || '')}/${encodeURIComponent(sub.password || '')}/${streamId}.m3u8`,
+        streamUrl: `${base}/live/${encodeURIComponent(sub.username || '')}/${encodeURIComponent(sub.password || '')}/${streamId}.${String(item.container_extension || 'ts').replace(/^\\./, '')}`,
         streamId,
         tvgId: typeof item.epg_channel_id === 'string' ? item.epg_channel_id : '',
         isAdult: isAdultText(group, name) || String(item.is_adult) === '1',
