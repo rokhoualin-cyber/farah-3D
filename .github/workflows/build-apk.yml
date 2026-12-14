@@ -32,7 +32,18 @@ jobs:
             echo "::error::FARAH3D_APP_URL must start with http:// or https://"
             exit 1
           fi
-          HEALTH_JSON="$(curl --fail --silent --show-error --max-time 20 "$APP_URL/api/health")"
+          HEALTH_JSON=""
+          for attempt in 1 2 3 4 5 6; do
+            if HEALTH_JSON="$(curl --fail --silent --show-error --connect-timeout 15 --max-time 45 "$APP_URL/api/health")"; then
+              break
+            fi
+            if [ "$attempt" -eq 6 ]; then
+              echo "::error::Subscription API health check failed after 6 attempts. Check that the Render service is awake and deployed."
+              exit 1
+            fi
+            echo "API not ready yet (attempt $attempt/6); waiting 10 seconds for Render cold start..."
+            sleep 10
+          done
           echo "$HEALTH_JSON" | node -e '
             let body = "";
             process.stdin.on("data", chunk => body += chunk);
