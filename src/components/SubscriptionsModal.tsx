@@ -88,14 +88,39 @@ export const SubscriptionsModal: React.FC<SubscriptionsModalProps> = ({
     setSubmitting(true);
 
     try {
+      let normalizedServerUrl = serverUrl.trim();
+      let normalizedUsername = username.trim();
+      let normalizedPassword = password;
+
+      // Accept both separate Xtream credentials and the common full get.php /
+      // player_api.php URL format pasted into the server field.
+      if (subType === 'xtream') {
+        try {
+          const pastedUrl = new URL(normalizedServerUrl);
+          normalizedUsername ||= pastedUrl.searchParams.get('username') || '';
+          normalizedPassword ||= pastedUrl.searchParams.get('password') || '';
+          if (pastedUrl.pathname.match(/\/(?:get|player_api)\.php$/i)) {
+            pastedUrl.pathname = pastedUrl.pathname.replace(/\/(?:get|player_api)\.php$/i, '') || '/';
+            pastedUrl.search = '';
+            pastedUrl.hash = '';
+            normalizedServerUrl = pastedUrl.toString().replace(/\/$/, '');
+          }
+        } catch {
+          // Keep the original value; the API will return a clear URL error.
+        }
+        if (!normalizedUsername || !normalizedPassword) {
+          throw new Error('XTREAM_CREDENTIALS_REQUIRED');
+        }
+      }
+
       const id = editingId || `sub_${Date.now()}`;
       const newSub: Subscription = {
         id,
         name: name.trim() || `${subType.toUpperCase()} IPTV`,
         type: subType,
-        serverUrl: serverUrl.trim(),
-        username: subType === 'xtream' ? username.trim() : undefined,
-        password: subType === 'xtream' ? password : undefined,
+        serverUrl: normalizedServerUrl,
+        username: subType === 'xtream' ? normalizedUsername : undefined,
+        password: subType === 'xtream' ? normalizedPassword : undefined,
         macAddress: subType === 'stalker' ? macAddress.trim() : undefined,
         m3uUrl: subType === 'm3u' || subType === 'm3u8' ? serverUrl.trim() : undefined,
         rawM3u: (subType === 'm3u' || subType === 'm3u8') && rawM3u.trim() ? rawM3u.trim() : undefined,
@@ -110,7 +135,9 @@ export const SubscriptionsModal: React.FC<SubscriptionsModalProps> = ({
       setTab('list');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'CONNECTION_ERROR';
-      if (msg === 'EXPIRED_SUBSCRIPTION') {
+      if (msg === 'XTREAM_CREDENTIALS_REQUIRED') {
+        setFormError('Entrez le nom d’utilisateur et le mot de passe Xtream, ou collez le lien complet contenant ces deux informations.');
+      } else if (msg === 'EXPIRED_SUBSCRIPTION') {
         setFormError(t.subscriptions.expiredError);
       } else {
         setFormError(`${t.subscriptions.errorStatus}: ${msg}`);
@@ -438,7 +465,6 @@ export const SubscriptionsModal: React.FC<SubscriptionsModalProps> = ({
                     </label>
                     <input
                       type="text"
-                      required
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       className="w-full px-3.5 py-2.5 rounded-lg bg-[#141422] border border-white/10 focus:border-sky-400 focus:outline-none text-sm text-white"
@@ -450,7 +476,6 @@ export const SubscriptionsModal: React.FC<SubscriptionsModalProps> = ({
                     </label>
                     <input
                       type="password"
-                      required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       className="w-full px-3.5 py-2.5 rounded-lg bg-[#141422] border border-white/10 focus:border-sky-400 focus:outline-none text-sm text-white"
