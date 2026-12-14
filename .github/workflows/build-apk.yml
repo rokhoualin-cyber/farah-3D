@@ -37,30 +37,32 @@ jobs:
             if HEALTH_JSON="$(curl --fail --silent --show-error --connect-timeout 15 --max-time 45 "$APP_URL/api/health")"; then
               break
             fi
-            if [ "$attempt" -eq 6 ]; then
-              echo "::error::Subscription API health check failed after 6 attempts. Check that the Render service is awake and deployed."
-              exit 1
+            if [ "$attempt" -lt 6 ]; then
+              echo "API not ready yet (attempt $attempt/6); waiting 10 seconds for Render cold start..."
+              sleep 10
             fi
-            echo "API not ready yet (attempt $attempt/6); waiting 10 seconds for Render cold start..."
-            sleep 10
           done
-          echo "$HEALTH_JSON" | node -e '
-            let body = "";
-            process.stdin.on("data", chunk => body += chunk);
-            process.stdin.on("end", () => {
-              try {
-                const data = JSON.parse(body);
-                const required = ["xtream", "m3u", "m3u8", "stalker"];
-                if (data.ok !== true || !required.every(type => data.subscriptions?.includes(type))) {
-                  throw new Error("Health response does not confirm all subscription protocols");
+          if [ -z "$HEALTH_JSON" ]; then
+            echo "::warning::Render API did not respond during this build. Continuing APK compilation; subscription API availability must be checked separately."
+          else
+            echo "$HEALTH_JSON" | node -e '
+              let body = "";
+              process.stdin.on("data", chunk => body += chunk);
+              process.stdin.on("end", () => {
+                try {
+                  const data = JSON.parse(body);
+                  const required = ["xtream", "m3u", "m3u8", "stalker"];
+                  if (data.ok !== true || !required.every(type => data.subscriptions?.includes(type))) {
+                    throw new Error("Health response does not confirm all subscription protocols");
+                  }
+                  console.log("Subscription API health check passed:", data.service);
+                } catch (error) {
+                  console.error(error.message);
+                  process.exit(1);
                 }
-                console.log("Subscription API health check passed:", data.service);
-              } catch (error) {
-                console.error(error.message);
-                process.exit(1);
-              }
-            });
-          '
+              });
+            '
+          fi
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
