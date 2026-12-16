@@ -2,7 +2,7 @@ name: Build FARAH3D Android TV APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, backup/pre-unified-features-2026-12-16 ]
   workflow_dispatch:
     inputs:
       app_url:
