@@ -94,7 +94,7 @@ function parseXtreamExpDate(rawExp: unknown): {
   };
 }
 
-function parseM3uContent(content: string) {
+function parseM3uContent(content: string, playlistUrl?: string) {
   const lines = content.replace(/^\uFEFF/, '').split(/\r?\n/);
   const items: Array<{
     id: string; name: string; logo: string; group: string; url: string; tvgId: string;
@@ -117,7 +117,15 @@ function parseM3uContent(content: string) {
     if (line.startsWith('#')) continue;
 
     const meta = pendingMeta || { name: `Stream ${items.length + 1}`, logo: '', group: 'General', tvgId: '' };
-    const lowerUrl = line.toLowerCase();
+    let streamUrl = line;
+    if (playlistUrl) {
+      try {
+        streamUrl = new URL(line, playlistUrl).toString();
+      } catch {
+        // Preserve provider-supplied URL when it cannot be resolved.
+      }
+    }
+    const lowerUrl = streamUrl.toLowerCase();
     const lowerGroup = meta.group.toLowerCase();
     const episodeMatch = meta.name.match(/^(.*?)(?:[ ._-]+s(\d{1,2})[ ._-]*e(\d{1,3})|[ ._-]+(\d{1,2})x(\d{1,3}))(?:\b|$)/i);
     const isSeries = lowerUrl.includes('/series/') || lowerGroup.includes('series') || lowerGroup.includes('série') ||
@@ -127,7 +135,7 @@ function parseM3uContent(content: string) {
     const kind: 'live' | 'film' | 'series' = isSeries ? 'series' : isFilm ? 'film' : 'live';
     items.push({
       id: `m3u_${items.length + 1}_${crypto.createHash('md5').update(line).digest('hex').slice(0, 8)}`,
-      name: meta.name, logo: meta.logo, group: meta.group, url: line, tvgId: meta.tvgId, kind,
+      name: meta.name, logo: meta.logo, group: meta.group, url: streamUrl, tvgId: meta.tvgId, kind,
       ...(isSeries ? {
         seriesName: episodeMatch?.[1]?.replace(/[._-]+$/, '').trim() || meta.name,
         seasonNumber: episodeMatch ? Number(episodeMatch[2] || episodeMatch[4] || 1) : 1,
@@ -472,7 +480,7 @@ async function startServer() {
         return;
       }
 
-      const items = parseM3uContent(content);
+      const items = parseM3uContent(content, !rawContent && url ? String(url).trim() : undefined);
       res.json({
         ok: true,
         total: items.length,
