@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=El+Messiri:wght@400;600;700&family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
@@ -60,4 +61,342 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ==========================================================================
+   JARDIN MAJORELLE — FARAH3D premium identity (2026-12)
+   Midnight indigo / Majorelle cobalt / cactus green / terracotta / saffron / cream.
+   ========================================================================== */
+:root {
+  --mj-midnight: #070B26;
+  --mj-navy: #0C1338;
+  --mj-cobalt: #2643C9;
+  --mj-cobalt-deep: #14257E;
+  --mj-green: #3FAE7A;
+  --mj-green-deep: #1E6B4F;
+  --mj-terracotta: #D9694A;
+  --mj-saffron: #F2A03D;
+  --mj-gold: #FFD98A;
+  --mj-cream: #F6EBD8;
+}
+html,
+body {
+  background-color: #070B26 !important;
+}
+body {
+  background-image:
+    radial-gradient(70% 45% at 100% 0%, rgba(38, 67, 201, 0.22), transparent 62%),
+    radial-gradient(55% 40% at 0% 100%, rgba(217, 105, 74, 0.14), transparent 65%);
+  background-attachment: fixed;
+  color: #F6EBD8;
+}
+[dir="rtl"],
+[dir="rtl"] h1,
+[dir="rtl"] h2,
+[dir="rtl"] h3,
+[dir="rtl"] .font-display {
+  font-family: 'El Messiri', 'Cairo', 'Outfit', system-ui, sans-serif;
+}
+
+/* Brand wordmark */
+.farah-wordmark {
+  font-family: 'Cinzel Decorative', 'Outfit', serif !important;
+  background: linear-gradient(92deg, #FFD98A 0%, #F2A03D 46%, #F6EBD8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  filter: drop-shadow(0 3px 14px rgba(242, 160, 61, 0.28));
+}
+.farah-wordmark-accent {
+  background: linear-gradient(92deg, #4DB683, #8FE3B8);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.farah-tagline {
+  color: rgba(246, 235, 216, 0.72) !important;
+  letter-spacing: 0.3em !important;
+}
+
+/* Hero & surfaces */
+.majorelle-splash { min-height: 100dvh; }
+.majorelle-grain {
+  opacity: 0.45;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.16'/%3E%3C/svg%3E");
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+}
+.majorelle-glass {
+  background: linear-gradient(150deg, rgba(20, 37, 126, 0.72), rgba(7, 11, 38, 0.76));
+  border: 1px solid rgba(242, 160, 61, 0.42);
+  box-shadow: inset 0 1px 0 rgba(246, 235, 216, 0.14), 0 26px 60px -24px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(14px);
+}
+.majorelle-focus:focus-visible,
+main button:focus-visible,
+main a:focus-visible,
+button.tv-focus-blue:focus-visible {
+  outline: 2px solid #FFD98A;
+  outline-offset: 3px;
+  border-radius: 14px;
+  box-shadow: 0 0 0 6px rgba(242, 160, 61, 0.26);
+}
+
+/* Hero glass stage */
+.jardin-hero {
+  border-bottom: 1px solid rgba(242, 160, 61, 0.28);
+}
+.jardin-hero-copy {
+  position: relative;
+  border-radius: 26px;
+  padding: 26px 28px;
+  background: linear-gradient(155deg, rgba(12, 19, 56, 0.80), rgba(7, 11, 38, 0.42));
+  border: 1px solid rgba(242, 160, 61, 0.34);
+  box-shadow: inset 0 1px 0 rgba(246, 235, 216, 0.12), 0 28px 70px -30px rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(16px);
+  max-width: 680px;
+}
+.jardin-hero-copy::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 28px;
+  top: 0;
+  width: 92px;
+  height: 3px;
+  border-radius: 0 0 6px 6px;
+  background: linear-gradient(90deg, #D9694A, #F2A03D, #FFD98A);
+}
+.jardin-nav {
+  border-radius: 22px;
+  padding: 12px;
+  background: linear-gradient(160deg, rgba(10, 16, 48, 0.72), rgba(7, 11, 38, 0.36));
+  border: 1px solid rgba(242, 160, 61, 0.24);
+  box-shadow: inset 0 1px 0 rgba(246, 235, 216, 0.08), 0 20px 48px -26px rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(14px);
+}
+
+/* Tailwind utility remaps to the Majorelle palette */
+.bg-\[\#07070c\],
+.bg-\[\#0a0a0f\],
+.bg-\[\#0b0b12\] {
+  background-color: #070B26 !important;
+}
+.bg-\[\#10101a\],
+.bg-\[\#12121f\],
+.bg-\[\#11101e\],
+.bg-\[\#0c0c15\],
+.bg-\[\#0e0e18\] {
+  background-color: #0E1640 !important;
+}
+.bg-\[\#0c1526\]\/75 {
+  background-color: rgba(20, 37, 126, 0.82) !important;
+}
+.border-white\/10 {
+  border-color: rgba(242, 160, 61, 0.24) !important;
+}
+.border-white\/15 {
+  border-color: rgba(242, 160, 61, 0.32) !important;
+}
+.hover\:border-sky-400\/80:hover,
+.hover\:border-sky-500\/80:hover {
+  border-color: #F2A03D !important;
+}
+.tv-focus-blue {
+  box-shadow: 0 0 0 2px #FFD98A, 0 0 0 6px rgba(242, 160, 61, 0.28), 0 16px 34px -16px rgba(0, 0, 0, 0.75) !important;
+  border-color: rgba(255, 217, 138, 0.85) !important;
+  background: linear-gradient(90deg, rgba(38, 67, 201, 0.88), rgba(20, 37, 126, 0.78)) !important;
+  color: #FFF4DE !important;
+}
+.tv-focus-blue .lucide,
+.tv-focus-blue svg {
+  color: #FFD98A !important;
+}
+.text-sky-400,
+.text-sky-300,
+.hover\:text-sky-300:hover {
+  color: #FFD98A !important;
+}
+.text-emerald-400,
+.text-emerald-300 {
+  color: #6FD3A3 !important;
+}
+.text-violet-200\/80,
+.text-violet-300 {
+  color: #E8D3AD !important;
+}
+.text-slate-200,
+.text-slate-300 {
+  color: #E9DFCB !important;
+}
+.text-slate-400,
+.text-slate-500 {
+  color: #B7A98F !important;
+}
+.from-violet-600 {
+  --tw-gradient-from: #D9694A var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgba(217, 105, 74, 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position)) !important;
+}
+.to-emerald-600 {
+  --tw-gradient-to: #F2A03D var(--tw-gradient-to-position) !important;
+}
+.from-violet-500 {
+  --tw-gradient-from: #E98562 var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgba(233, 133, 98, 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position)) !important;
+}
+.to-emerald-500 {
+  --tw-gradient-to: #FFC56B var(--tw-gradient-to-position) !important;
+}
+.from-violet-600.to-emerald-600,
+.from-violet-500.to-emerald-500 {
+  color: #1A0E08 !important;
+  box-shadow: 0 14px 34px -14px rgba(242, 160, 61, 0.65) !important;
+  font-weight: 800 !important;
+}
+.bg-white\/10 {
+  background-color: rgba(246, 235, 216, 0.08) !important;
+}
+.hover\:bg-white\/15:hover,
+.hover\:bg-white\/20:hover {
+  background-color: rgba(242, 160, 61, 0.2) !important;
+}
+.bg-black\/35 {
+  background-color: rgba(7, 11, 38, 0.58) !important;
+}
+.bg-black\/55 {
+  background-color: rgba(7, 11, 38, 0.76) !important;
+}
+.bg-black\/85 {
+  background-color: rgba(7, 11, 38, 0.82) !important;
+}
+.from-\[\#07070c\]\/90 {
+  --tw-gradient-from: rgba(7, 11, 38, 0.9) var(--tw-gradient-from-position) !important;
+}
+.from-\[\#07070c\] {
+  --tw-gradient-from: #070B26 var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgba(7, 11, 38, 0) var(--tw-gradient-to-position) !important;
+}
+.to-\[\#07070c\] {
+  --tw-gradient-to: #070B26 var(--tw-gradient-to-position) !important;
+}
+.from-violet-950 {
+  --tw-gradient-from: #0C1338 var(--tw-gradient-from-position) !important;
+}
+.to-emerald-950 {
+  --tw-gradient-to: #0B2A25 var(--tw-gradient-to-position) !important;
+}
+.ring-sky-400,
+.from-sky-500 {
+  --tw-gradient-from: #F2A03D var(--tw-gradient-from-position) !important;
+}
+.to-cyan-500,
+.to-blue-600 {
+  --tw-gradient-to: #D9694A var(--tw-gradient-to-position) !important;
+}
+.border-sky-400\/40,
+.border-sky-400\/30,
+.border-sky-500\/30 {
+  border-color: rgba(242, 160, 61, 0.45) !important;
+}
+.bg-slate-900,
+.bg-slate-950 {
+  background-color: #0C1338 !important;
+}
+.rounded-xl {
+  border-radius: 0.95rem;
+}
+
+/* Rails, inputs, and cards */
+.rokhou-scroll::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #F2A03D, #D9694A);
+}
+.rokhou-scroll::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #FFD98A, #F2A03D);
+}
+.rokhou-scroll::-webkit-scrollbar-track {
+  background: rgba(246, 235, 216, 0.05);
+}
+main img,
+section img {
+  background-color: #0C1338;
+}
+input,
+select,
+textarea {
+  background-color: rgba(8, 13, 42, 0.85) !important;
+  border-color: rgba(242, 160, 61, 0.32) !important;
+  color: #F6EBD8 !important;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid #FFD98A !important;
+  outline-offset: 2px;
+  border-color: #F2A03D !important;
+}
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+::-webkit-scrollbar-track {
+  background: #070B26;
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #F2A03D, #D9694A);
+  border-radius: 999px;
+  border: 2px solid #070B26;
+}
+
+@media (max-width: 640px) {
+  .jardin-hero-copy {
+    padding: 18px 16px;
+    border-radius: 20px;
+  }
+  .jardin-hero-copy::before {
+    inset-inline-start: 18px;
+  }
+  .jardin-nav {
+    padding: 8px;
+    border-radius: 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+
+/* Final contrast locks */
+.jardin-hero-copy .from-violet-600.to-emerald-600 {
+  background-image: linear-gradient(100deg, #E27A55 0%, #F2A03D 52%, #FFD98A 100%) !important;
+  color: #200F08 !important;
+  font-weight: 800 !important;
+  box-shadow: 0 16px 32px -14px rgba(242, 160, 61, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+}
+.jardin-hero-copy .from-violet-600.to-emerald-600:hover {
+  background-image: linear-gradient(100deg, #F2A03D 0%, #FFD98A 55%, #F6EBD8 100%) !important;
+  transform: translateY(-1px);
+}
+.jardin-hero-copy .bg-white\/10 {
+  background-color: rgba(20, 37, 126, 0.55) !important;
+  border-color: rgba(255, 217, 138, 0.48) !important;
+  color: #FFF4DE !important;
+  font-weight: 600 !important;
+}
+.jardin-hero-copy .bg-white\/10:hover {
+  background-color: rgba(38, 67, 201, 0.75) !important;
+  border-color: #FFD98A !important;
+}
+.jardin-hero-copy .bg-white\/10:hover {
+  background-color: rgba(38, 67, 201, 0.75) !important;
+}
+.jardin-hero-copy button {
+  min-height: 46px;
+}
+.nav-active-glow {
+  box-shadow: inset 3px 0 0 #FFD98A;
 }

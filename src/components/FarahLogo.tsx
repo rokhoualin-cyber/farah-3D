@@ -1,20 +1,29 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 interface FarahLogoProps {
   size?: 'sm' | 'md' | 'lg';
   showTagline?: boolean;
 }
 
+/**
+ * Jardin Majorelle — lantern-star F leaf mark.
+ * A Marrakech lantern star frames a geometric "F" while Majorelle blue,
+ * cactus leaf and terracotta petals glow against midnight indigo.
+ */
 export const FarahLogo: React.FC<FarahLogoProps> = ({
   size = 'md',
   showTagline = false,
 }) => {
-  const iconSize = size === 'sm' ? 32 : size === 'lg' ? 68 : 40;
+  const raw = useId().replace(/:/g, '');
+  const bg = `farah-bg-${raw}`;
+  const leaf = `farah-leaf-${raw}`;
+  const amber = `farah-amber-${raw}`;
+  const iconSize = size === 'sm' ? 34 : size === 'lg' ? 84 : 46;
   const titleClass =
     size === 'sm'
       ? 'text-lg tracking-wider'
       : size === 'lg'
-        ? 'text-4xl md:text-5xl tracking-[0.16em]'
+        ? 'text-4xl md:text-5xl tracking-[0.14em]'
         : 'text-xl tracking-[0.12em]';
 
   return (
@@ -22,53 +31,53 @@ export const FarahLogo: React.FC<FarahLogoProps> = ({
       <svg
         width={iconSize}
         height={iconSize}
-        viewBox="0 0 64 64"
+        viewBox="0 0 128 128"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
-        className="shrink-0 drop-shadow-[0_4px_16px_rgba(124,58,237,0.45)]"
+        className="shrink-0 drop-shadow-[0_6px_22px_rgba(242,160,61,0.38)]"
       >
         <defs>
-          <linearGradient id="farahGold" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FDE68A" />
-            <stop offset="50%" stopColor="#D4AF37" />
-            <stop offset="100%" stopColor="#926C15" />
+          <linearGradient id={bg} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#2643C9" />
+            <stop offset="100%" stopColor="#0B1440" />
           </linearGradient>
-          <linearGradient id="farahVioletEmerald" x1="8" y1="54" x2="56" y2="10" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#6D28D9" />
-            <stop offset="55%" stopColor="#7C3AED" />
-            <stop offset="100%" stopColor="#10B981" />
+          <linearGradient id={leaf} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#4DB683" />
+            <stop offset="100%" stopColor="#1E6B4F" />
+          </linearGradient>
+          <linearGradient id={amber} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#FFD98A" />
+            <stop offset="100%" stopColor="#F2A03D" />
           </linearGradient>
         </defs>
-        <rect x="4" y="4" width="56" height="56" rx="14" fill="#0B0B14" stroke="url(#farahGold)" strokeWidth="2" />
+        <rect x="4" y="4" width="120" height="120" rx="28" fill={`url(#${bg})`} />
+        <rect x="4" y="4" width="120" height="120" rx="28" stroke="#F2A03D" strokeWidth="3" opacity="0.9" />
         <path
-          d="M18 16L48 32L18 48V16Z"
-          fill="url(#farahVioletEmerald)"
-          fillOpacity="0.9"
-        />
-        <path
-          d="M22 21L43 32L22 43V21Z"
-          stroke="url(#farahGold)"
+          d="M64 10 L76 26 L94 22 L90 40 L106 52 L90 64 L106 76 L90 88 L94 106 L76 102 L64 118 L52 102 L34 106 L38 88 L22 76 L38 64 L22 52 L38 40 L34 22 L52 26 Z"
+          fill="none"
+          stroke="#F2C46B"
           strokeWidth="2"
-          strokeLinejoin="round"
+          opacity="0.7"
         />
-        <path
-          d="M14 26V38"
-          stroke="#10B981"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-        />
+        <path d="M44 34 H86 V48 H60 V58 H82 V72 H60 V96 H44 Z" fill="#F6EBD8" />
+        <path d="M84 36 C104 48 104 66 88 74 C92 60 92 48 84 36 Z" fill={`url(#${leaf})`} />
+        <path d="M40 78 C28 92 34 104 46 110 C46 98 48 88 40 78 Z" fill={`url(#${leaf})`} opacity="0.92" />
+        <circle cx="64" cy="30" r="6" fill={`url(#${amber})`} />
+        <circle cx="30" cy="64" r="4" fill="#D9694A" />
+        <circle cx="98" cy="64" r="4" fill="#D9694A" />
+        <circle cx="64" cy="102" r="4" fill={`url(#${amber})`} />
       </svg>
 
       <div className="flex flex-col leading-none">
         <span
-          className={`font-display font-bold whitespace-nowrap bg-gradient-to-r from-amber-200 via-amber-400 to-amber-100 bg-clip-text text-transparent ${titleClass}`}
+          className={`font-display font-bold whitespace-nowrap farah-wordmark ${titleClass}`}
         >
-          FARAH<span className="text-emerald-400">3D</span>
+          FARAH<span className="farah-wordmark-accent">3D</span>
         </span>
         {showTagline && (
-          <span className="mt-1.5 text-[11px] font-medium tracking-[0.26em] text-violet-200/80 uppercase whitespace-nowrap">
-            PREMIUM IPTV • SMART ENTERTAINMENT
+          <span className="farah-tagline mt-2 text-[11px] font-semibold tracking-[0.3em] uppercase whitespace-nowrap">
+            JARDIN MAJORELLE · PREMIUM IPTV
           </span>
         )}
       </div>

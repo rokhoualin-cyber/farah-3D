@@ -1,9 +1,9 @@
-<resources>
+﻿<resources>
     <style name="Theme.Farah3D" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:windowBackground">#07070C</item>
+        <item name="android:windowBackground">#070B26</item>
         <item name="android:windowFullscreen">true</item>
-        <item name="android:colorPrimary">#7C3AED</item>
-        <item name="android:colorPrimaryDark">#07070C</item>
-        <item name="android:colorAccent">#10B981</item>
+        <item name="android:colorPrimary">#2643C9</item>
+        <item name="android:colorPrimaryDark">#070B26</item>
+        <item name="android:colorAccent">#F2A03D</item>
     </style>
 </resources>

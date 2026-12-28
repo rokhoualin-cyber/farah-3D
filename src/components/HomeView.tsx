@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import {
   ChevronRight,
   Play,
@@ -169,26 +169,36 @@ export const HomeView: React.FC<HomeViewProps> = ({
   return (
     <div className="relative min-h-screen bg-[#07070c] text-white">
       {/* Fullscreen Hero with 60s Auto-Rotating Cinematic Wallpaper */}
-      <section className="relative min-h-[92vh] flex flex-col justify-between overflow-hidden">
-        {/* Background Layers */}
+      <section className="jardin-hero relative min-h-[92vh] flex flex-col justify-between overflow-hidden">
+        {/* Background Layers — Jardin Majorelle cover + rotating photographic ambience */}
+        <img
+          src="/redesign/cover.webp"
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+        />
         {CINEMA_WALLPAPERS.map((wp, idx) => (
           <img
             key={wp.id}
             src={wp.url}
             alt={wp.label}
             referrerPolicy="no-referrer"
-            className={`pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${
-              idx === wallpaperIndex % CINEMA_WALLPAPERS.length ? 'opacity-100' : 'opacity-0'
-            }`}
+            style={{
+              mixBlendMode: 'luminosity',
+              opacity: idx === wallpaperIndex % CINEMA_WALLPAPERS.length ? 0.10 : 0,
+            }}
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-1000"
           />
         ))}
         {/* Measured Scrims for Crisp Contrast */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#07070c]/90 via-[#07070c]/45 to-[#07070c]/80" />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#07070c] via-transparent to-black/55" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070B26]/88 via-[#070B26]/28 to-[#070B26]/55" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070B26] via-transparent to-[#070B26]/55" />
+        <div className="majorelle-grain pointer-events-none absolute inset-0" />
 
         {/* Clean Top HUD: Logo + Clock + Wi-Fi + Quick Actions */}
         <header className="relative z-10 flex items-center justify-between gap-6 px-6 md:px-12 pt-6 pb-4">
-          <FarahLogo size="md" />
+          <FarahLogo size="md" showTagline />
 
           <div className="flex items-center gap-5 md:gap-7">
             <div className="hidden sm:flex items-center gap-3 text-sm text-slate-200 tabular-nums">
@@ -223,7 +233,25 @@ export const HomeView: React.FC<HomeViewProps> = ({
         {/* Middle Hero Area: Featured Spotlight (Left) + Vertical Navigation (Right) */}
         <div className="relative z-10 flex-1 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-10 px-6 md:px-12 py-8">
           {/* Left Area — Clean Subscription Status & Quick Actions without movie text overlay */}
-          <div className="max-w-xl space-y-5 mt-auto">
+          <div className="jardin-hero-copy max-w-xl space-y-5 mt-auto">
+            <div className="flex items-center gap-3">
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#F2A03D]/45 bg-[#14257E]/55 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.28em] text-[#FFD98A]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#D9694A]" />
+                Jardin Majorelle
+              </span>
+              <span className="h-px flex-1 bg-gradient-to-r from-[#F2A03D]/70 to-transparent" />
+              <span className="hidden text-[10px] font-semibold uppercase tracking-[0.34em] text-[#F6EBD8]/45 sm:inline">
+                FARAH 3D
+              </span>
+            </div>
+            <div>
+              <h1 className="font-display text-3xl md:text-4xl font-extrabold leading-tight text-[#F6EBD8]">
+                Le grand soir commence ici<span className="text-[#F2A03D]">.</span>
+              </h1>
+              <p dir="rtl" className="mt-2 text-sm leading-relaxed text-[#E9DFCB]/80">
+                ليل من السحر على أروقة ماجوريل — بث مباشر، أفلام ومسلسلات في مكان واحد.
+              </p>
+            </div>
             <div className="flex items-center gap-2.5 text-xs text-slate-300">
               <span className="font-medium text-amber-300">{t.home.activeSub}</span>
               <span aria-hidden="true">·</span>
@@ -259,7 +287,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           {/* Right Vertical Navigation Menu (Compact, Clear, Soft Blue Contour on Selection) */}
           <nav
             aria-label="Primary sections"
-            className="w-full lg:w-56 flex lg:flex-col gap-2 overflow-x-auto lg:overflow-visible pb-2 lg:pb-0"
+            className="jardin-nav w-full lg:w-64 flex lg:flex-col gap-2 overflow-x-auto lg:overflow-visible pb-2 lg:pb-0"
           >
             {RIGHT_NAV_ITEMS.map((item, idx) => {
               const isFocused = focusedNavIdx === idx;
@@ -270,7 +298,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   onMouseEnter={() => setFocusedNavIdx(idx)}
                   onFocus={() => setFocusedNavIdx(idx)}
                   onClick={() => onNavigate(item.id)}
-                  className={`group flex items-center justify-between gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`group flex min-h-12 items-center justify-between gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
                     isFocused
                       ? 'bg-[#0c1526]/75 text-white tv-focus-blue border border-sky-400/70'
                       : 'bg-black/35 text-slate-200 border border-transparent hover:bg-black/55 hover:text-white'
@@ -291,7 +319,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         {/* Bottom Subtle Hint */}
         <div className="relative z-10 px-6 md:px-12 pb-6 flex items-center justify-between text-xs text-slate-400">
           <span>{t.home.remoteHint}</span>
-          <span className="hidden sm:inline">{currentWallpaper.label}</span>
+          <span className="hidden sm:inline">Nuit Majorelle — Cobalt &amp; Safran</span>
         </div>
       </section>
 
