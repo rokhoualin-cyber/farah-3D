@@ -119,6 +119,13 @@ export interface Translations {
     macLabel: string;
     m3uUrlLabel: string;
     rawM3uLabel: string;
+  smartPasteLabel: string;
+  smartPasteHint: string;
+  smartPastePlaceholder: string;
+  smartFailed: string;
+  smartDetectedXtream: string;
+  smartDetectedM3u: string;
+  smartDetectedStalker: string;
     addButton: string;
     saveChanges: string;
     cancelEdit: string;
@@ -331,6 +338,13 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       macLabel: 'Adresse MAC (00:1A:79:...)',
       m3uUrlLabel: 'Lien M3U / M3U8',
       rawM3uLabel: 'Ou coller le contenu #EXTM3U',
+  smartPasteLabel: 'Coller un abonnement (détection automatique)',
+  smartPasteHint: 'Collez n’importe quel lien ou message d’abonnement (M3U, Xtream, Stalker, ou texte avec identifiants et MAC) : le type est détecté et les champs sont remplis automatiquement.',
+  smartPastePlaceholder: 'Ex. : http://host:8080/get.php?username=...&password=... ou le message complet du fournisseur',
+  smartFailed: 'Aucun abonnement reconnu dans ce texte. Vérifiez le lien ou les données.',
+  smartDetectedXtream: 'Abonnement Xtream détecté, champs remplis.',
+  smartDetectedM3u: 'Lien de playlist M3U détecté, champs remplis.',
+  smartDetectedStalker: 'Portail Stalker détecté, adresse et MAC remplies.',
       addButton: 'Connecter et enregistrer',
       saveChanges: 'Mettre à jour',
       cancelEdit: 'Annuler',
@@ -541,6 +555,13 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       macLabel: 'عنوان MAC (00:1A:79:...)',
       m3uUrlLabel: 'رابط M3U / M3U8',
       rawM3uLabel: 'أو الصق محتوى #EXTM3U مباشرة',
+  smartPasteLabel: 'لصق اشتراك جاهز (اكتشاف تلقائي)',
+  smartPasteHint: 'الصق أي رابط أو رسالة اشتراك (M3U، Xtream، Stalker، أو نص مع المستخدم وكلمة المرور و MAC) وسنكتشف النوع ونملأ الخانات تلقائياً.',
+  smartPastePlaceholder: 'مثال: http://host:8080/get.php?username=...&password=... أو رسالة المزوّد كاملة',
+  smartFailed: 'تعذّر التعرّف على اشتراك في هذا النص. تأكّد من الرابط أو البيانات.',
+  smartDetectedXtream: 'تم اكتشاف اشتراك Xtream وملء الخانات.',
+  smartDetectedM3u: 'تم اكتشاف رابط قائمة M3U وملء الخانات.',
+  smartDetectedStalker: 'تم اكتشاف بوابة Stalker وملء العنوان و MAC.',
       addButton: 'اتصال وحفظ الاشتراك',
       saveChanges: 'حفظ التعديلات',
       cancelEdit: 'إلغاء',
@@ -751,6 +772,13 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       macLabel: 'MAC Address (00:1A:79:...)',
       m3uUrlLabel: 'M3U / M3U8 URL',
       rawM3uLabel: 'Or paste #EXTM3U content',
+  smartPasteLabel: 'Paste a subscription (auto-detect)',
+  smartPasteHint: 'Paste any subscription link or message (M3U, Xtream, Stalker, or text with username, password and MAC). The type is detected and the fields are filled automatically.',
+  smartPastePlaceholder: 'e.g. http://host:8080/get.php?username=...&password=... or the full provider message',
+  smartFailed: 'No subscription recognized in this text. Check the link or details.',
+  smartDetectedXtream: 'Xtream subscription detected — fields filled.',
+  smartDetectedM3u: 'M3U playlist link detected — fields filled.',
+  smartDetectedStalker: 'Stalker portal detected — address and MAC filled.',
       addButton: 'Connect & Save',
       saveChanges: 'Save Changes',
       cancelEdit: 'Cancel',

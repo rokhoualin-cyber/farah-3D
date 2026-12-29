@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Lock, Send } from 'lucide-react';
 import { AppLanguage, SubscriptionType } from '../types/iptv';
 import { FarahLogo } from './FarahLogo';
+import { parseSubscriptionText } from '../utils/subscriptionParser';
 
 const COPY: Record<
   AppLanguage,
@@ -97,6 +98,67 @@ export const PhonePairingPage: React.FC = () => {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [smartText, setSmartText] = useState('');
+  const [smartMessage, setSmartMessage] = useState<string | null>(null);
+
+  const applySmart = (raw: string, explicit: boolean): boolean => {
+    if (!raw.trim()) {
+      if (explicit) setSmartMessage('Collez d’abord un lien ou le message de votre fournisseur.');
+      return false;
+    }
+    const parsed = parseSubscriptionText(raw, true);
+    if (!parsed) {
+      if (explicit) setSmartMessage('Aucun abonnement reconnu dans ce texte. Vérifiez le lien ou les informations.');
+      return false;
+    }
+    const fallbackName =
+      parsed.name ||
+      (parsed.server || '').replace(/^https?:\/\//i, '').split('/')[0].split(':')[0] ||
+      'TV Subscription';
+    if (parsed.type === 'xtream') {
+      setType('xtream');
+      if (!name.trim()) setName(parsed.name || fallbackName);
+      setServerUrl(parsed.server);
+      setUsername(parsed.username);
+      setPassword(parsed.password);
+      if (!parsed.server || !parsed.username || !parsed.password) {
+        setSmartMessage('Informations Xtream incomplètes : vérifiez l’adresse, le nom d’utilisateur et le mot de passe.');
+        return false;
+      }
+      setError(null);
+      setSmartMessage('Abonnement Xtream détecté : champs remplis. Vérifiez puis envoyez.');
+      return true;
+    }
+    if (parsed.type === 'stalker') {
+      setType('stalker');
+      if (!name.trim()) setName(parsed.name || fallbackName);
+      setServerUrl(parsed.server);
+      setMacAddress(parsed.mac);
+      if (!parsed.server || !parsed.mac) {
+        setSmartMessage('Portail Stalker détecté : ajoutez l’adresse MAC indiquée dans votre message d’abonnement.');
+        return false;
+      }
+      setError(null);
+      setSmartMessage('Portail Stalker détecté : adresse et MAC remplies. Vérifiez puis envoyez.');
+      return true;
+    }
+    if (parsed.type === 'm3u' || parsed.type === 'm3u8') {
+      const url = parsed.playlistUrl || parsed.server;
+      setType(parsed.type === 'm3u8' ? 'm3u8' : 'm3u');
+      if (!name.trim()) setName(parsed.name || fallbackName);
+      setServerUrl(url);
+      if (!url) {
+        setSmartMessage('Lien de playlist invalide.');
+        return false;
+      }
+      setError(null);
+      setSmartMessage((parsed.type === 'm3u8' ? 'Playlist M3U8' : 'Playlist M3U') + ' détectée : champ rempli. Vérifiez puis envoyez.');
+      return true;
+    }
+    if (explicit) setSmartMessage('Aucun abonnement reconnu dans ce texte. Vérifiez le lien ou les informations.');
+    return false;
+  };
+
   const c = COPY[lang];
 
   useEffect(() => {
@@ -155,6 +217,7 @@ export const PhonePairingPage: React.FC = () => {
             macAddress: type === 'stalker' ? macAddress.trim() : undefined,
             m3uUrl: type === 'm3u' || type === 'm3u8' ? serverUrl.trim() : undefined,
             rawM3u: (type === 'm3u' || type === 'm3u8') && rawM3u.trim() ? rawM3u.trim() : undefined,
+            rawText: smartText.trim() || serverUrl.trim(),
           },
         }),
       });
@@ -217,6 +280,33 @@ export const PhonePairingPage: React.FC = () => {
 
         {sessionValid === 'valid' && !submitted && (
           <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="rounded-xl border border-white/15 bg-black/30 p-3 space-y-2">
+              <p className="text-xs font-semibold text-white">Lire un abonnement (détection automatique)</p>
+              <p className="text-[11px] leading-relaxed text-slate-400">
+                Collez n’importe quel lien ou message : M3U / M3U8, Xtream (get.php, player_api.php, xtream://), Stalker + MAC, JSON ou QR.
+              </p>
+              <textarea
+                id="pair-smart-text"
+                rows={3}
+                value={smartText}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setSmartText(value);
+                  setSmartMessage(null);
+                  if (value.trim().length >= 12) applySmart(value, false);
+                }}
+                placeholder="http://host:8080/get.php?username=...&password=... ou le message du fournisseur"
+                className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-xs text-white font-mono focus:border-sky-400 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => applySmart(smartText, true)}
+                className="w-full py-2 rounded-lg bg-white/10 border border-white/15 text-xs font-semibold text-white hover:bg-white/15"
+              >
+                Analyser et remplir
+              </button>
+              {smartMessage && <p className="text-[11px] text-amber-300">{smartMessage}</p>}
+            </div>
             <div className="flex items-center justify-between text-xs text-slate-400">
               <span>{c.headerDesc}</span>
               <span className="tabular-nums text-amber-300">
@@ -253,7 +343,16 @@ export const PhonePairingPage: React.FC = () => {
               type="url"
               required={!(type === 'm3u' || type === 'm3u8') || !rawM3u.trim()}
               value={serverUrl}
-              onChange={(e) => setServerUrl(e.target.value)}
+              onChange={(e) => {
+                const value = e.target.value;
+                const pastedBlock = value.length - serverUrl.length > 20 || value.includes('\n');
+                if (pastedBlock) {
+                  setSmartText(value);
+                  applySmart(value, false);
+                } else {
+                  setServerUrl(value);
+                }
+              }}
               placeholder={type === 'm3u' || type === 'm3u8' ? c.m3uPh : c.serverPh}
               className="w-full px-3.5 py-3 rounded-xl bg-black/40 border border-white/15 text-sm text-white focus:border-sky-400 focus:outline-none"
             />

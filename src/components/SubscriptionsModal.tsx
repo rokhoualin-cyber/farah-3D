@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Subscription, SubscriptionType } from '../types/iptv';
 import { Translations } from '../i18n/translations';
+import { parseSubscriptionText } from '../utils/subscriptionParser';
 
 interface SubscriptionsModalProps {
   t: Translations;
@@ -47,6 +48,9 @@ export const SubscriptionsModal: React.FC<SubscriptionsModalProps> = ({
   const [rawM3u, setRawM3u] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [quickText, setQuickText] = useState('');
+  const [quickNotice, setQuickNotice] = useState<string | null>(null);
+  const [quickError, setQuickError] = useState<string | null>(null);
 
   // QR Pairing State
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
@@ -66,6 +70,54 @@ export const SubscriptionsModal: React.FC<SubscriptionsModalProps> = ({
     setMacAddress('00:1A:79:');
     setRawM3u('');
     setFormError(null);
+    setQuickText('');
+    setQuickNotice(null);
+    setQuickError(null);
+  };
+
+  const applyQuickText = (raw: string) => {
+    const parsed = parseSubscriptionText(raw);
+    if (!parsed) {
+      setQuickError(t.subscriptions.smartFailed);
+      setQuickNotice(null);
+      return;
+    }
+    const nextName = name.trim() || parsed.name || parsed.host || `${parsed.type.toUpperCase()} IPTV`;
+    if (parsed.type === 'stalker') {
+      if (!parsed.server || !parsed.mac) {
+        setQuickError(t.subscriptions.smartFailed);
+        setQuickNotice(null);
+        return;
+      }
+      setSubType('stalker');
+      setName(nextName);
+      setServerUrl(parsed.server);
+      setMacAddress(parsed.mac);
+      setQuickError(null);
+      setQuickNotice(t.subscriptions.smartDetectedStalker);
+      return;
+    }
+    if (parsed.type === 'xtream') {
+      setSubType('xtream');
+      setName(nextName);
+      setServerUrl(parsed.server || serverUrl);
+      setUsername(parsed.username || username);
+      setPassword(parsed.password || password);
+      setQuickError(null);
+      setQuickNotice(t.subscriptions.smartDetectedXtream);
+      return;
+    }
+    const url = parsed.playlistUrl || parsed.server;
+    if (!url) {
+      setQuickError(t.subscriptions.smartFailed);
+      setQuickNotice(null);
+      return;
+    }
+    setSubType(parsed.type === 'm3u8' ? 'm3u8' : 'm3u');
+    setName(nextName);
+    setServerUrl(url);
+    setQuickError(null);
+    setQuickNotice(t.subscriptions.smartDetectedM3u);
   };
 
   const startEdit = (sub: Subscription) => {
@@ -379,6 +431,36 @@ export const SubscriptionsModal: React.FC<SubscriptionsModalProps> = ({
 
           {tab === 'form' && (
             <form onSubmit={handleSubmitForm} className="space-y-4 max-w-xl">
+              <div className="rounded-xl border border-sky-400/25 bg-sky-500/[0.06] p-3.5 space-y-2">
+                <label className="block text-xs font-semibold text-sky-200" htmlFor="farah-quick-sub">
+                  {t.subscriptions.smartPasteLabel}
+                </label>
+                <p className="text-[11px] leading-relaxed text-slate-400">{t.subscriptions.smartPasteHint}</p>
+                <textarea
+                  id="farah-quick-sub"
+                  rows={3}
+                  dir="ltr"
+                  value={quickText}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setQuickText(value);
+                    setQuickError(null);
+                    setQuickNotice(null);
+                    if (value.trim().length >= 8 && parseSubscriptionText(value)) applyQuickText(value);
+                  }}
+                  placeholder={t.subscriptions.smartPastePlaceholder}
+                  className="w-full px-3 py-2 rounded-lg bg-[#141422] border border-white/10 focus:border-sky-400 focus:outline-none text-xs text-white font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={() => applyQuickText(quickText)}
+                  className="px-3 py-1.5 rounded-lg bg-sky-500/20 border border-sky-400/40 text-[11px] font-semibold text-sky-100 cursor-pointer hover:bg-sky-500/30"
+                >
+                  {t.subscriptions.smartPasteLabel}
+                </button>
+                {quickError && <p className="text-[11px] text-rose-300">{quickError}</p>}
+                {quickNotice && <p className="text-[11px] text-emerald-300">{quickNotice}</p>}
+              </div>
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1.5">
                   {t.subscriptions.typeLabel}

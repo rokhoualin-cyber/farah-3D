@@ -3,6 +3,7 @@ import { createServer as createViteServer } from 'vite';
 import crypto from 'crypto';
 import path from 'path';
 import fs from 'fs';
+import { normalizeMacAddress, parseSubscriptionText } from './src/utils/subscriptionParser';
 
 const APP_VERSION: string = '2.4.0';
 const LATEST_VERSION: string = '2.5.0';
@@ -137,6 +138,22 @@ function parseM3uContent(content: string) {
     pendingMeta = null;
   }
   return items;
+}
+
+function normalizeStalkerBase(raw: string): string {
+  let clean = String(raw || '').trim();
+  if (!clean) throw new Error('MISSING_SERVER_URL');
+  if (!/^https?:\/\//i.test(clean)) clean = 'http://' + clean;
+  const parsed = new URL(clean);
+  parsed.search = '';
+  parsed.hash = '';
+  parsed.pathname = parsed.pathname
+    .replace(/\/server\/load\.php$/i, '')
+    .replace(/\/portal\.php$/i, '')
+    .replace(/\/stalker_portal\/c$/i, '/stalker_portal')
+    .replace(/\/c$/i, '')
+    .replace(/\/+$/, '');
+  return parsed.toString().replace(/\/$/, '');
 }
 
 function normalizeBaseUrl(raw: string): string {
@@ -278,27 +295,77 @@ async function startServer() {
     }
 
     const allowedTypes = new Set(['xtream', 'm3u', 'm3u8', 'stalker']);
-    if (!allowedTypes.has(subscription.type)) {
+    let incomingType = String(subscription.type || '');
+    let incomingName = String(subscription.name || 'TV Subscription').slice(0, 80);
+    let serverUrl = String(subscription.serverUrl || subscription.m3uUrl || '').trim();
+    let incomingUser = subscription.username ? String(subscription.username).trim() : undefined;
+    let incomingPass = subscription.password ? String(subscription.password) : undefined;
+    let incomingMac = subscription.macAddress ? String(subscription.macAddress).trim() : undefined;
+    let incomingM3u = subscription.m3uUrl ? String(subscription.m3uUrl).trim() : undefined;
+    const rawM3u = subscription.rawM3u ? String(subscription.rawM3u).trim() : undefined;
+
+    // Accept any pasted link/message or cross-app QR JSON payload.
+    const rawText = typeof req.body?.rawText === 'string'
+      ? req.body.rawText
+      : typeof subscription.rawText === 'string'
+        ? subscription.rawText
+        : '';
+    const combined = rawText.trim() || [serverUrl, incomingM3u, incomingUser, incomingPass, incomingMac].filter(Boolean).join('\n');
+    const isHttp = (value?: string): boolean => !!value && /^https?:\/\/.+/i.test(value);
+    const complete = (): boolean => {
+      if (incomingType === 'xtream') return isHttp(serverUrl) && !!incomingUser && !!incomingPass;
+      if (incomingType === 'm3u' || incomingType === 'm3u8') return isHttp(incomingM3u || serverUrl);
+      if (incomingType === 'stalker') return isHttp(serverUrl) && !!incomingMac && /^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/.test(incomingMac);
+      return false;
+    };
+    if (combined.trim() && allowedTypes.has(incomingType) && (!complete() || rawText.trim() || serverUrl.includes('://') && !isHttp(serverUrl) || serverUrl.includes('\n'))) {
+      const parsed = parseSubscriptionText(combined, true);
+      if (parsed) {
+        if (parsed.type === 'xtream' && parsed.server && parsed.username && parsed.password) {
+          incomingType = 'xtream';
+          serverUrl = parsed.server;
+          incomingUser = parsed.username;
+          incomingPass = parsed.password;
+          incomingM3u = undefined;
+          incomingMac = undefined;
+        } else if (parsed.type === 'stalker' && parsed.server && parsed.mac) {
+          incomingType = 'stalker';
+          serverUrl = parsed.server;
+          incomingMac = normalizeMacAddress(parsed.mac);
+          incomingUser = undefined;
+          incomingPass = undefined;
+          incomingM3u = undefined;
+        } else if ((parsed.type === 'm3u' || parsed.type === 'm3u8') && (parsed.playlistUrl || parsed.server)) {
+          incomingType = parsed.type === 'm3u8' ? 'm3u8' : 'm3u';
+          serverUrl = parsed.playlistUrl || parsed.server;
+          incomingM3u = serverUrl;
+          incomingUser = undefined;
+          incomingPass = undefined;
+          incomingMac = undefined;
+        }
+        if ((!incomingName || incomingName === 'TV Subscription') && parsed.name) incomingName = parsed.name.slice(0, 80);
+      }
+    }
+
+    if (!allowedTypes.has(incomingType)) {
       res.status(400).json({ ok: false, error: 'UNSUPPORTED_TYPE' });
       return;
     }
-
-    const sanitizedName = String(subscription.name || 'TV Subscription').slice(0, 80);
-    const serverUrl = String(subscription.serverUrl || subscription.m3uUrl || '').trim();
-    const rawM3u = subscription.rawM3u ? String(subscription.rawM3u).trim() : undefined;
     if (!serverUrl && !rawM3u) {
       res.status(400).json({ ok: false, error: 'MISSING_SERVER_URL' });
       return;
     }
+    const sessionAny = session as unknown as { rawText?: string };
+    void sessionAny;
 
     session.subscriptionPayload = {
-      name: sanitizedName,
-      type: subscription.type,
+      name: incomingName || 'TV Subscription',
+      type: incomingType as 'xtream' | 'm3u' | 'm3u8' | 'stalker',
       serverUrl: serverUrl || 'raw-m3u',
-      username: subscription.username ? String(subscription.username).trim() : undefined,
-      password: subscription.password ? String(subscription.password) : undefined,
-      macAddress: subscription.macAddress ? String(subscription.macAddress).trim() : undefined,
-      m3uUrl: subscription.m3uUrl ? String(subscription.m3uUrl).trim() : undefined,
+      username: incomingUser,
+      password: incomingPass,
+      macAddress: incomingMac,
+      m3uUrl: incomingM3u,
       rawM3u,
     };
     session.status = 'submitted';
@@ -494,7 +561,7 @@ async function startServer() {
         res.status(400).json({ ok: false, error: 'MISSING_STALKER_CREDENTIALS' });
         return;
       }
-      const base = normalizeBaseUrl(String(serverUrl));
+      const base = normalizeStalkerBase(String(serverUrl));
       const cleanMac = String(macAddress).trim().toUpperCase();
       const macRegex = /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/;
       if (!macRegex.test(cleanMac)) {
@@ -686,7 +753,7 @@ async function startServer() {
         res.status(400).json({ ok: false, error: 'INVALID_MAC_ADDRESS' });
         return;
       }
-      const base = normalizeBaseUrl(serverUrl);
+      const base = normalizeStalkerBase(serverUrl);
       const endpoint = base.endsWith('.php') ? base : base + '/portal.php';
       const cookie = 'mac=' + encodeURIComponent(macAddress) + '; stb_lang=fr; timezone=Europe/Paris';
       const headers = {
